@@ -8,6 +8,7 @@ App familiar (PWA) para los pagos, el agua, las compras y los gastos de la casa:
 |---|---|
 | App (React, TypeScript, Vite) | `src/` |
 | Reglas, permisos e historial (Supabase) | `supabase/migrations/` |
+| Estadísticas en frases (sin datos suficientes, no aparecen) | `src/frases.ts`, `src/calculos.ts` |
 | Notificaciones, feriados, inflación (INDEC) y clima | `supabase/functions/avisos/` |
 | Aviso del sensor de la cisterna | `supabase/functions/sensor/` |
 | Búsqueda en el catálogo público de Carrefour | `supabase/functions/super/` |

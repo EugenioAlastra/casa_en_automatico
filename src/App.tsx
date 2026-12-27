@@ -89,7 +89,7 @@ export function App() {
       const mudo = ['abrio_pago', 'elegir_super'].includes(accion)
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
-      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
+      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto', 'anotar_cambio', 'quitar_cambio'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
       if (!r.enCola) await refrescar()
       return r
     },

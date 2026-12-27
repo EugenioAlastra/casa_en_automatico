@@ -19,9 +19,9 @@ test('las causas suman exactamente el cambio del mes', () => {
 })
 test('resumen: explica con la tarifa solo si el consumo lo respalda', () => {
   const p = base({ pagos: [pago('luz', '2027-01', 20000, 200), pago('luz', '2027-02', 24400, 200)] })
-  expect(C.resumen(p, cs, '2027-02')).toEqual(['Se gastaron $4.400 más que en enero (22 %).', 'Luz subió 22 %. Consumieron casi lo mismo: fue la tarifa.'])
-  expect(C.resumen(base({ pagos: [pago('luz', '2027-01', 20000, 200), pago('luz', '2027-02', 24000, 160)] }), cs, '2027-02')[1]).toBe('Luz subió 20 %. La tarifa subió, pero usaron menos.')
-  expect(C.resumen(base(), cs, '2027-02')).toEqual([]); expect(C.resumen(base({ pagos: [pago('luz', '2027-02', 100)] }), cs, '2027-02')).toEqual(['Se gastaron $100. Lo más grande fue luz y gas: $100.'])
+  expect(C.resumen({ ...p, hoy: '2027-03-02' }, cs, '2027-02')).toEqual(['Se gastaron $4.400 más que en enero (22 %).', 'La luz subió 22 %. Consumieron casi lo mismo: fue la tarifa.'])
+  expect(C.resumen(base({ hoy: '2027-03-02', pagos: [pago('luz', '2027-01', 20000, 200), pago('luz', '2027-02', 24000, 160)] }), cs, '2027-02')[1]).toBe('La luz subió 20 %. La tarifa subió, pero usaron menos.')
+  expect(C.resumen(base(), cs, '2027-02')).toEqual([]); expect(C.resumen(base({ pagos: [pago('luz', '2027-02', 100)] }), cs, '2027-02')).toEqual(['Van $100. Lo más grande fue luz y gas: $100.'])
 })
 test('inflación acumulada, propia y meses sin dato', () => {
   expect(C.inflacion({ '2027-01': 10, '2027-02': 10 }, '2026-12', '2027-02')).toBeCloseTo(21); expect(C.inflacion({ '2027-01': 10 }, '2026-12', '2027-02')).toBeNull()

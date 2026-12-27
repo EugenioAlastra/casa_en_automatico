@@ -8,6 +8,9 @@ test('factura clara (texto inventado)', () => {
     '<a href="https://x.com/ver">Ver factura</a><a style="a" href="https://pagos.ejemplo.com/p?a=1&amp;b=2"><b>PAGAR</b></a>'))
     .toEqual({ importe: 32500.5, vence: '2027-01-05', enlace: 'https://pagos.ejemplo.com/p?a=1&b=2', consumo: '120', unidad: 'm³' })
 })
+test('días que cubre la factura', () => {
+  expect(gs.extraer('Período facturado 01/12/2026 al 03/01/2027 Total a pagar $ 100,00', '').dias).toBe(34); expect(gs.extraer('Período 01/12/2026 al 03/12/2026', '').dias).toBeUndefined()
+})
 test('no elige cuando hay más de una posibilidad', () => {
   const f = gs.extraer('Total a pagar $ 100,00 1° vencimiento 05/01/2027 Total a pagar $ 110,00 2° vencimiento 15/01/2027', '<a href="https://a.com">Pagar</a><a href="https://b.com">Pagar</a>')
   expect(f).toMatchObject({ importe: null, vence: null, enlace: null })

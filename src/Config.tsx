@@ -21,6 +21,8 @@ const CATEGORIAS = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expen
 function Pagos() {
   const { e, hacer } = useCasa(); const [id, setId] = useState(e.conceptos[0]?.id ?? 'nuevo'), [tipoNuevo, setTipoNuevo] = useState<keyof typeof TIPOS>('transferencia')
   const c = e.conceptos.find(x => x.id === id), tipo = c?.tipo ?? tipoNuevo, mensual = !c || c.mensual
+  const prox = c && (e.pagos.filter(p => p.concepto_id === c.id && p.estado === 'pendiente').map(p => p.periodo).sort()[0] ?? e.hoy), fin = c?.ultima_cuota
+  const faltan = prox && fin ? Math.max(0, (+fin.slice(0, 4) - +prox.slice(0, 4)) * 12 + +fin.slice(5, 7) - +prox.slice(5, 7) + 1) || null : null
   const enviar = async (ev: FormEvent<HTMLFormElement>) => { const f = ev.currentTarget, v = leerForm(ev, ['importe']); if (!v) return
     const r = await hacer(c ? 'guardar_concepto' : 'agregar_concepto', c ? { ...v, id: c.id } : v); if (r.ok && !c) f.reset() }
   return <>
@@ -37,6 +39,7 @@ function Pagos() {
       {tipo === 'transferencia' && <><label>Alias o CBU<input name="alias" defaultValue={c?.alias ?? ''} autoCapitalize="characters" autoComplete="off" /></label><label>Titular<input name="titular" defaultValue={c?.titular ?? ''} autoComplete="off" /></label></>}
       {tipo !== 'factura' && <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c?.importe ?? ''} /></label>}
       {tipo !== 'factura' && <label>{tipo === 'presencial' ? 'Dónde se paga' : 'Se paga desde'}<input name="cuenta" defaultValue={c?.cuenta ?? (tipo === 'transferencia' ? 'Mercado Pago' : '')} /></label>}
+      {mensual && tipo !== 'factura' && <label>Cuotas que faltan (vacío si no termina)<input name="cuotas" type="number" min="1" max="600" defaultValue={faltan ?? ''} /></label>}
       <label>Responsable<select name="responsable" defaultValue={c?.responsable ?? e.conceptos.find(x => x.id === 'expensas')?.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
       <Si n="permite_efectivo" t="Se puede pagar en efectivo" v={c?.permite_efectivo} />
       <button className="boton principal">{c ? 'Guardar' : 'Agregar'}</button>
@@ -55,13 +58,16 @@ export function Config({ abrir }: { abrir: string }) {
   return <>
     <Falta />
     <details className="tarjeta" open={abrir === 'factura'}><summary>Cargar una factura o importe</summary>
-      {p ? <form key={p.id} onSubmit={enviar('cargar_factura', { pago: p.id }, ['importe', 'consumo'])}>
+      {p ? <form key={p.id} onSubmit={enviar('cargar_factura', { pago: p.id }, ['importe', 'consumo', 'impuestos', 'recargo'])}>
         <label>Pago<select value={p.id} onChange={ev => setPago(ev.target.value)}>{facturas.map(x => <option key={x.id} value={x.id}>{concepto(x.concepto_id).nombre} · {cuandoVence(x.vence, x.vence_estimado, e.hoy)}</option>)}</select></label>
         <label>Importe<input name="importe" inputMode="decimal" defaultValue={p.importe ?? ''} /></label>
         <label>Vence el<input name="vence" type="date" defaultValue={p.vence_estimado ? '' : p.vence} /></label>
         {concepto(p.concepto_id).tipo === 'factura' && <><label>Enlace del botón de pago<input name="enlace" type="url" placeholder="https://" defaultValue={p.enlace ?? ''} /></label>
           <label>Consumo (opcional)<input name="consumo" inputMode="decimal" defaultValue={p.consumo ?? ''} /></label>
-          <label>Unidad<select name="consumo_unidad" defaultValue={p.consumo_unidad ?? (p.concepto_id === 'luz' ? 'kWh' : 'm³')}><option>kWh</option><option>m³</option></select></label></>}
+          <label>Unidad<select name="consumo_unidad" defaultValue={p.consumo_unidad ?? (p.concepto_id === 'luz' ? 'kWh' : 'm³')}><option>kWh</option><option>m³</option></select></label>
+          <label>Cuántos días cubre (opcional)<input name="dias" type="number" min="1" max="120" defaultValue={p.dias ?? ''} /></label>
+          <label>Impuestos y cargos fijos (opcional)<input name="impuestos" inputMode="decimal" defaultValue={p.impuestos ?? ''} /></label></>}
+        <label>Recargo por pagar tarde (si hubo)<input name="recargo" inputMode="decimal" defaultValue={p.recargo ?? ''} /></label>
         <button className="boton principal">Guardar</button><Boton tipo="texto" onClick={() => hacer('anular_pago', { pago: p.id })}>Este no hay que pagarlo</Boton></form> : <p>No hay pagos pendientes.</p>}</details>
 
     <details className="tarjeta"><summary>Agregar una patente</summary><form onSubmit={enviar('agregar_patente', {}, ['importe'])}>

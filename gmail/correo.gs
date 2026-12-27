@@ -107,6 +107,11 @@ function extraer(texto, html) {
   f.enlace = unico(enlaces);
   var c = todos(t, /([\d.,]+)\s*(kwh|m3|m³)(?![a-z0-9])/gi).map(function (m) { var n = numero(m[1]); return n ? n + '|' + (/kwh/i.test(m[2]) ? 'kWh' : 'm³') : null; });
   var u = unico(c); if (u) { f.consumo = u.split('|')[0]; f.unidad = u.split('|')[1]; }
+  // Cuántos días cubre: "período 01/12/2026 al 31/12/2026".
+  var dias = todos(t, /per[ií]odo[^\d]{0,30}(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\s*(?:al?|hasta(?: el)?|-|–)\s*(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/gi).map(function (m) {
+    return Math.round((Date.UTC(m[6], m[5] - 1, m[4]) - Date.UTC(m[3], m[2] - 1, m[1])) / 864e5) + 1;
+  }).filter(function (n) { return n >= 15 && n <= 100; });
+  var d = unico(dias); if (d) f.dias = d;
   if (f.importe === undefined) f.importe = null;
   return f;
 }

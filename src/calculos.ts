@@ -1,7 +1,7 @@
 import { diasEntre, mesTxt, pesos } from './util'
 
-export type PagoP = { id: string; concepto: string; periodo: string; vence: string; estimado: boolean; estado: 'pendiente' | 'pagado'; importe: number | null; firme: boolean; pagado: string | null; persona: string | null; consumo: number | null; unidad: string | null }
-export type Precio = { producto: string; rubro: string; fecha: string; negocio: string | null; importe: number; cantidad: number; unidad: string | null; compra: string; fuera: boolean }
+export type PagoP = { id: string; concepto: string; periodo: string; vence: string; estimado: boolean; estado: 'pendiente' | 'pagado'; importe: number | null; firme: boolean; pagado: string | null; persona: string | null; consumo: number | null; unidad: string | null; dias?: number | null; impuestos?: number | null; recargo?: number | null }
+export type Precio = { producto: string; rubro: string; fecha: string; negocio: string | null; importe: number; cantidad: number; unidad: string | null; compra: string; fuera: boolean; texto?: string | null; sku?: string | null }
 export type Panel = {
   hoy: string; pagos: PagoP[]; gastos: { id: string; fecha: string; nombre: string; categoria: string; importe: number; persona: string | null }[]
   compras: { id: string; fecha: string; persona: string; total: number | null; negocio: string | null }[]
@@ -9,13 +9,14 @@ export type Panel = {
   menu: { fecha: string; comida: string }[]; ipc: Record<string, number>; clima: Record<string, number>
   pedidos: { pedida: string | null; cargada: string }[]; cambios: string[]
   tareas: { mes: string; persona: string | null; accion: string; n: number }[]; toques: { mes: string; persona: string; n: number }[]; presupuestos: Record<string, number>
+  anotaciones?: { id: string; fecha: string; texto: string; concepto: string }[]
 }
-export type Con = { id: string; nombre: string; categoria: string; mensual?: boolean; tipo: string }
+export type Con = { id: string; nombre: string; categoria: string; mensual?: boolean; tipo: string; ultima_cuota?: string | null }
 export type Mov = { fecha: string; nombre: string; categoria: string; importe: number; concepto?: string; persona: string | null; negocio?: string | null; consumo?: number | null }
 
 export const CATEGORIAS: Record<string, string> = { servicios: 'Luz y gas', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', comida: 'Comida y compras', otros: 'Otros' }
 export const sumarMes = (mes: string, n: number) => new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7)
-const sumarDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+export const sumarDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 export const suma = (n: number[]) => n.reduce((a, b) => a + b, 0)
 export const pct = (ahora: number, antes: number) => (ahora / antes - 1) * 100
 export const pctTxt = (n: number) => `${Math.abs(n) < 10 ? Math.abs(Math.round(n * 10) / 10).toString().replace('.', ',') : Math.abs(Math.round(n))} %`
@@ -40,12 +41,12 @@ export function inflacion(ipc: Record<string, number>, desde: string, hasta: str
   for (let m = sumarMes(desde, 1); m <= hasta; m = sumarMes(m, 1)) { if (ipc[m] == null) return null; f *= 1 + Number(ipc[m]) / 100 }
   return (f - 1) * 100
 }
-export type Punto = { mes: string; importe: number; consumo: number | null; unidad: string | null; vence: string }
+export type Punto = { mes: string; importe: number; consumo: number | null; unidad: string | null; vence: string; dias?: number | null }
 /** Un punto por mes: lo pagado y lo pendiente con importe confirmado. En el camión, el promedio de las cargas del mes. */
 export function serie(p: Panel, concepto: string): Punto[] {
   const g = new Map<string, PagoP[]>()
   for (const x of p.pagos) if (x.concepto === concepto && x.importe && (x.estado === 'pagado' || x.firme)) g.set(x.periodo.slice(0, 7), [...g.get(x.periodo.slice(0, 7)) ?? [], x])
-  return [...g].sort(([a], [b]) => a.localeCompare(b)).map(([mes, xs]) => ({ mes, importe: suma(xs.map(x => Number(x.importe))) / xs.length, consumo: xs.length === 1 && Number(xs[0].consumo) > 0 ? Number(xs[0].consumo) : null, unidad: xs[0].unidad, vence: xs.at(-1)!.vence }))
+  return [...g].sort(([a], [b]) => a.localeCompare(b)).map(([mes, xs]) => ({ mes, importe: suma(xs.map(x => Number(x.importe))) / xs.length, consumo: xs.length === 1 && Number(xs[0].consumo) > 0 ? Number(xs[0].consumo) : null, unidad: xs[0].unidad, vence: xs.at(-1)!.vence, ...(xs[0].dias ? { dias: Number(xs[0].dias) } : {}) }))
 }
 /** Parte una diferencia en precio y consumo. Las dos partes suman exactamente la diferencia. */
 export function precioYConsumo(a: { importe: number; consumo: number | null }, b: { importe: number; consumo: number | null }) {
@@ -85,6 +86,12 @@ function climaTxt(p: Panel, c: Con, a: Punto, b: Punto): string | null {
     : `Usaron ${pctTxt(k)} ${k > 0 ? 'más' : 'menos'} aunque hizo ${mas > 0 ? 'más' : 'menos'} ${extremo}: no fue por el clima.`
 }
 
+/** Cómo se nombra cada gasto en una frase. `s` elige singular o plural. */
+const NOMBRES: Record<string, [string, string, boolean?]> = { luz: ['Luz', 'la luz'], gas: ['Gas', 'el gas'], expensas: ['Expensas', 'las expensas', true], camioneta: ['Cuota de la camioneta', 'la cuota de la camioneta'], auto: ['Cuota del auto', 'la cuota del auto'], bidones: ['Bidones de agua', 'los bidones de agua', true], camion: ['Camión de agua', 'el camión de agua'], patentes: ['Patentes', 'las patentes', true] }
+export function decir(c: { id: string; nombre: string }) {
+  const n = NOMBRES[c.id], igual = n?.[0] === c.nombre, t = igual ? n[1] : c.nombre
+  return { t, T: t[0].toUpperCase() + t.slice(1), s: (uno: string, varios: string) => igual && n[2] ? varios : uno }
+}
 export type Causa = { nombre: string; monto: number; tipo: 'precio' | 'consumo' | 'nuevo' | 'no estuvo' | 'cantidad' | 'compras'; texto: string }
 /** Por qué un mes salió distinto que otro. La suma de las causas es exactamente la diferencia. */
 export function porQue(m: Mov[], mes: string, contra: string): Causa[] {
@@ -110,17 +117,17 @@ export function porQue(m: Mov[], mes: string, contra: string): Causa[] {
 export function resumen(p: Panel, cs: Con[], mes: string): string[] {
   const m = movimientos(p, cs), a = delMes(m, sumarMes(mes, -1)), b = delMes(m, mes); if (!b.length) return []
   const ant = mesTxt(sumarMes(mes, -1) + '-01'), r: string[] = []
-  if (!a.length) {
+  if (!a.length || mes === p.hoy.slice(0, 7)) {
     const g = Object.entries(juntar(b, x => x.categoria)).map(([k, x]) => [k, total(x)] as const).sort((x, y) => y[1] - x[1])[0]
-    return [`Se gastaron ${pesos(total(b))}. Lo más grande fue ${CATEGORIAS[g[0]].toLowerCase()}: ${pesos(g[1])}.`]
+    return [`${mes === p.hoy.slice(0, 7) ? 'Van' : 'Se gastaron'} ${pesos(total(b))}. Lo más grande fue ${CATEGORIAS[g[0]].toLowerCase()}: ${pesos(g[1])}.`]
   }
   const d = total(b) - total(a)
   r.push(Math.abs(pct(total(b), total(a))) < 1 ? `Se gastó casi lo mismo que en ${ant}.` : `Se gastaron ${pesos(Math.abs(d))} ${d > 0 ? 'más' : 'menos'} que en ${ant} (${pctTxt(pct(total(b), total(a)))}).`)
   for (const c of porQue(m, mes, sumarMes(mes, -1)).slice(0, 6)) {
     if (r.length === 3) break
     const x = aumentos({ ...p, pagos: p.pagos.filter(q => q.periodo.slice(0, 7) <= mes) }, cs).find(q => q.nombre === c.nombre)
-    if (x?.partes && r.some(t => t.startsWith(`${c.nombre} `))) continue
-    if (x?.partes && x.cambio != null && Math.abs(x.cambio) >= 3) r.push(`${c.nombre} ${x.cambio > 0 ? 'subió' : 'bajó'} ${pctTxt(x.cambio)}. ` + (Math.abs(x.partes.pctConsumo) < 5 ? 'Consumieron casi lo mismo: fue la tarifa.' : x.partes.precio * x.partes.consumo < 0 ? `La tarifa ${x.partes.precio > 0 ? 'subió' : 'bajó'}, pero usaron ${x.partes.consumo > 0 ? 'más' : 'menos'}.` : Math.abs(x.partes.precio) > Math.abs(x.partes.consumo) ? 'Pesó más la tarifa que el consumo.' : 'Pesó más el consumo que la tarifa.'))
+    const D = x && decir(x); if (D && x?.partes && r.some(t => t.startsWith(D.T + ' '))) continue
+    if (x?.partes && x.cambio != null && Math.abs(x.cambio) >= 3) r.push(`${D!.T} ${x.cambio > 0 ? D!.s('subió', 'subieron') : D!.s('bajó', 'bajaron')} ${pctTxt(x.cambio)}. ` + (Math.abs(x.partes.pctConsumo) < 5 ? 'Consumieron casi lo mismo: fue la tarifa.' : x.partes.precio * x.partes.consumo < 0 ? `La tarifa ${x.partes.precio > 0 ? 'subió' : 'bajó'}, pero usaron ${x.partes.consumo > 0 ? 'más' : 'menos'}.` : Math.abs(x.partes.precio) > Math.abs(x.partes.consumo) ? 'Pesó más la tarifa que el consumo.' : 'Pesó más el consumo que la tarifa.'))
     else r.push(`${c.texto}: ${pesos(Math.abs(c.monto))} ${c.monto > 0 ? 'más' : 'menos'}.`)
   }
   return r
@@ -158,7 +165,8 @@ export function estimar(p: Panel, c: Con, mes: string): number | null {
 }
 export function proyeccion(p: Panel, cs: Con[], mes: string): { importe: number; faltan: string[] } {
   const m = movimientos(p, cs), hoy = p.hoy.slice(0, 7), faltan: string[] = []; let t = mes === hoy ? total(delMes(m, mes)) : 0
-  for (const c of cs.filter(x => x.mensual)) {
+  for (const x of p.pagos) if (x.estado === 'pendiente' && x.importe && x.periodo.startsWith(mes) && !cs.find(c => c.id === x.concepto)?.mensual) t += Number(x.importe) // patentes ya cargadas
+  for (const c of cs.filter(x => x.mensual && !(x.ultima_cuota && x.ultima_cuota.slice(0, 7) < mes))) {
     const q = p.pagos.find(x => x.concepto === c.id && x.periodo.startsWith(mes)); if (q?.estado === 'pagado' || (!q && mes === hoy)) continue
     const n = Number(q?.importe) || estimar(p, c, mes); if (n) t += n; else faltan.push(c.nombre)
   }

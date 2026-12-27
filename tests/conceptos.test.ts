@@ -62,3 +62,17 @@ test('eliminar el camión: cargar la cisterna no crea un pago; los bidones no ad
   expect((await c.hacer('papa', 'ya_cargaron')).ok).toBe(true); expect(await c.fila(`select 1 from pagos where concepto_id='camion'`)).toEqual([])
   expect((await mios(c, 'bidones:2027-01'))[0]).toBe('2027-01-10 10:00 Mamá')
 })
+test('cuotas que faltan, datos extra de la factura y cambios anotados', async () => {
+  const c = await casa('2027-01-04 09:00'); await c.db.exec('select privado.generar_pagos()')
+  const g = (cuotas: any) => c.hacer('admin', 'guardar_concepto', { id: 'auto', desde: 10, hasta: 10, importe: 300000, cuotas }), fin = async () => (await c.uno(`select ultima_cuota::text f from conceptos where id='auto'`)).f
+  expect((await g('1')).ok).toBe(true); expect(await fin()).toBe('2027-01-01'); expect(await c.pago('auto:2027-02')).toBeUndefined(); expect(await c.pago('auto:2027-01')).toBeDefined()
+  await c.reloj('2027-02-01 00:00'); await c.db.exec('select privado.diaria()'); expect(await c.pago('auto:2027-02')).toBeUndefined()
+  expect((await g('14')).ok).toBe(true); expect(await fin()).toBe('2028-02-01'); expect(await c.pago('auto:2027-02')).toBeDefined(); expect((await g('0')).ok).toBe(false); await g(null); expect(await fin()).toBeNull()
+  const pago = (await c.pago('gas:2027-02')).id
+  expect((await c.hacer('admin', 'cargar_factura', { pago, importe: 100, impuestos: 200 })).ok).toBe(false)
+  expect((await c.hacer('admin', 'cargar_factura', { pago, importe: 100, vence: '2027-02-05', dias: 31, impuestos: 40, recargo: null })).ok).toBe(true)
+  expect((await c.hacer('hermana', 'anotar_cambio', { texto: 'x', concepto: 'luz' })).ok).toBe(false); expect((await c.hacer('mama', 'anotar_cambio', { texto: 'x', concepto: 'expensas' })).ok).toBe(false)
+  expect((await c.hacer('mama', 'anotar_cambio', { texto: 'Lámparas', concepto: 'luz' })).ok).toBe(true)
+  const p = (await c.como('papa', 'select datos_panel() r'))[0].r; expect(p.anotaciones).toMatchObject([{ texto: 'Lámparas', concepto: 'luz' }]); expect(p.pagos.find((x: any) => x.id === pago)).toMatchObject({ dias: 31, impuestos: 40, recargo: null })
+  expect((await c.como('hermana', 'select datos_panel() r'))[0].r.anotaciones).toEqual([]); await c.hacer('papa', 'quitar_cambio', { id: p.anotaciones[0].id }); expect((await c.como('papa', 'select datos_panel() r'))[0].r.anotaciones).toEqual([])
+})
