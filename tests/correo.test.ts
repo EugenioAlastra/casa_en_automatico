@@ -79,3 +79,15 @@ test('un botón desconocido nunca se muestra; si hay página oficial, la factura
   expect(await c.pago('gas:2027-02')).toMatchObject({ importe: '32500.50', enlace: null })
   const a = await c.avisos(`clave like 'boton:%'`); expect(a.map(x => x.nombre)).toEqual(['Administrador']); expect(a[0].cuerpo).toContain('otro.net')
 })
+test('un correo con dos facturas: avisa por la primera y la segunda espera a sus días', async () => {
+  const { c, sync, fac } = await armar('2027-02-20 11:00'); await c.hacer('admin', 'guardar_ajustes', { correo_luz: 'luz.ejemplo.com' })
+  await c.hacer('admin', 'guardar_concepto', { id: 'luz', desde: 10, hasta: 13, pagina: 'https://luz.ejemplo.com/', cliente: '1234567' })
+  const luz = (id: string, vence: string) => fac({ id, concepto: 'luz', dominio: 'luz.ejemplo.com', importe: null, enlace: null, consumo: undefined, unidad: undefined, vence, nic: '1234567', sin_importe: true })
+  const dos = [luz('a', '2027-03-10'), luz('a:1', '2027-04-12')]
+  expect((await sync(dos)).resultado).toEqual({ a: 'cargada', 'a:1': 'cargada' }); expect((await sync(dos)).resultado).toEqual({ a: 'ya estaba', 'a:1': 'ya estaba' })
+  const [m, a] = [await c.pago('luz:2027-03'), await c.pago('luz:2027-04')]; expect(a).toMatchObject({ v: '2027-04-12', vence_estimado: false, estado: 'pendiente' })
+  const claves = async (id: string) => (await c.avisos(`entidad_id='${id}'`)).map(x => x.clave.split(':')[2]); expect(await claves(m.id)).toContain('llego'); expect(await claves(a.id)).not.toContain('llego')
+  expect((await c.uno(`select min(momento at time zone 'America/Argentina/Mendoza')::date::text d, count(*)::int n from avisos where estado='pendiente' and entidad_id='${a.id}'`))).toMatchObject({ d: '2027-04-10' })
+  await c.reloj('2027-03-01 00:10'); await c.db.exec('select privado.diaria()'); expect((await c.db.query(`select 1 from pagos where concepto_id='luz' and periodo='2027-04-01'`)).rows.length).toBe(1)
+  expect((await c.hacer('mama', 'pagado', { pago: a.id })).ok).toBe(true)
+})

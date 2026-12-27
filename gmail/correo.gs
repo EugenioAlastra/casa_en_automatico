@@ -36,12 +36,15 @@ function revisar() {
           f.id = m.getId(); f.concepto = concepto; f.dominio = dominio(m.getFrom());
           f.autentico = autentico(m.getHeader('Authentication-Results'), f.dominio);
           // Un correo sin importe ni vencimiento (publicidad, avisos) no es una factura.
-          if (f.importe || f.vence || f.dudoso) facturas.push(f); else vistos.push(f.id);
+          if (f.importe || f.vence || f.dudoso) {
+            // Si trae dos facturas, van por separado y en orden.
+            (f.vencimientos || [f.vence]).forEach(function (v, i) { var g = {}; for (var k in f) if (k !== 'vencimientos') g[k] = f[k]; g.vence = v; if (i) g.id = f.id + ':' + i; facturas.push(g); });
+          } else vistos.push(f.id);
         });
       });
     });
     llamar({ p_clave: CLAVE, p_facturas: facturas });
-    vistos = vistos.concat(facturas.map(function (f) { return f.id; })).slice(-300);
+    vistos = vistos.concat(facturas.map(function (f) { return f.id; }).filter(function (id) { return id.indexOf(':') < 0; })).slice(-300);
     props.setProperties({ vistos: JSON.stringify(vistos), ultima: String(ahora), seguido: c.seguido ? 'si' : 'no' });
     if (!c.cron_ok) alertar('Los recordatorios no están corriendo. Entrá a Configurar para ver el detalle.');
   } catch (e) {
@@ -123,9 +126,10 @@ function extraer(texto, html) {
   var h = String(html).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ');
   var filas = /\bNIC\b.{0,120}Vencimiento/i.test(h) ? todos(h, /\b(\d{6,9}) (?:[A-Z0-9\/-]+ )?\d{6,12} (\d{2})\/(\d{2})\/(\d{4}) \d{1,2} ?- ?\d{4}\b/gi) : [];
   if (filas.length) {
-    var fila = unico(filas.map(function (m) { return m[1] + '|' + m[4] + '-' + m[3] + '-' + m[2]; }));
-    f.nic = unico(filas.map(function (m) { return m[1]; })) || undefined; f.vence = fila && fila.split('|')[1];
-    if (!fila) f.dudoso = true; else if (f.importe === null && !/\$\s*\d/.test(t + h)) f.sin_importe = true;
+    var fechasFila = filas.map(function (m) { return m[4] + '-' + m[3] + '-' + m[2]; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).sort();
+    f.nic = unico(filas.map(function (m) { return m[1]; })) || undefined; f.vence = f.nic ? unico(fechasFila) : null;
+    if (f.nic && fechasFila.length > 1) f.vencimientos = fechasFila;
+    if (!f.nic) f.dudoso = true; else if (f.importe === null && !/\$\s*\d/.test(t + h)) f.sin_importe = true;
   } else if ((f.importe === null && v && v.length > 1) || (f.vence === null && fechas.length > 1)) f.dudoso = true; // hay datos, pero más de uno posible
   return f;
 }

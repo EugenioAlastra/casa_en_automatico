@@ -13,7 +13,8 @@ test('recordatorio con tabla y sin importe (números inventados)', () => {
   const html = (...f: string[]) => `<style>.a{width:100px}</style><p>tenés una o más facturas de energía eléctrica por vencer.</p><table><tr><th>NIC</th><th>Referencia</th><th>N° de<br>Factura</th><th>Vencimiento</th><th>Período</th><th>Factura</th></tr>${f.join('')}</table><p>Agendá: 261 0000000</p><a href="https://x.com/o">INGRESAR</a>`
   const leer = (h: string) => gs.extraer('Recordatorio Vencimiento de Factura.\n' + h.replace(/<style.*?<\/style>/, '').replace(/<[^>]+>/g, ' '), h)
   expect(leer(html(fila('1234567', '14/12/2026')))).toMatchObject({ importe: null, vence: '2026-12-14', nic: '1234567', sin_importe: true, enlace: null })
-  const dos = leer(html(fila('1234567', '14/12/2026'), fila('1234567', '14/10/2026'))); expect(dos).toMatchObject({ vence: null, dudoso: true, nic: '1234567' }); expect(dos.sin_importe).toBeUndefined()
+  const dos = leer(html(fila('1234567', '14/12/2026'), fila('1234567', '14/10/2026'))); expect(dos).toMatchObject({ vencimientos: ['2026-10-14', '2026-12-14'], nic: '1234567', sin_importe: true })
+  const mezcla = leer(html(fila('1234567', '14/12/2026'), fila('7654321', '14/12/2026'))); expect(mezcla).toMatchObject({ vence: null, dudoso: true }); expect(mezcla.sin_importe).toBeUndefined()
 })
 test('con varios medios de pago elige el de la tarjeta (datos inventados)', () => {
   const b = (u: string, x: string) => `<a href="https://pagos.ejemplo.com/${u}">${x}</a>`, texto = 'Factura Digital - Vencimiento: 04/01/2027\nYa está disponible tu factura Total a pagar: $ \n 54.321,55 Vence el 04/01/2027 N° de cuenta: 12345678 Rapipago con tu número de cuenta.'

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { guardar, leer, toque, type Concepto, type Pago } from './api'
 import { Boton, useCasa } from './casa'
-import { cuandoVence, diasEntre, frasePago, leerImporte, pesos } from './util'
+import { cuandoVence, diasEntre, frasePago, leerImporte, mesTxt, pesos } from './util'
 
 export function PedirImporte({ titulo, inicial, boton, omitir, listo }: { titulo: string; inicial?: number | null; boton: string; omitir?: string; listo: (n: number | null) => unknown }) {
   const { hoja } = useCasa()
@@ -34,6 +34,14 @@ export function TarjetaPago({ p }: { p: Pago }) {
     const fin = async (n: number | null) => { const r = await hacer(accion, n ? { pago: p.id, importe: n } : { pago: p.id }); if (r.ok) marcarSalida(false) }
     if (p.importe == null) hoja(<PedirImporte titulo="¿Cuánto fue?" boton="Guardar" omitir="No me acuerdo" listo={fin} />)
     else return fin(null)
+  }
+  // Un mismo correo puede traer dos facturas: se pueden pagar juntas.
+  const otra = c.tipo === 'factura' && !p.vence_estimado ? e.pagos.find(q => q.concepto_id === c.id && q.estado === 'pendiente' && !q.vence_estimado && q.vence > p.vence) : undefined
+  const lasDos = async () => {
+    const pasos = [p, otra!], sigue = async (i: number): Promise<void> => { const q = pasos[i]; if (!q) { marcarSalida(false); return }
+      const fin = async (n: number | null) => { if ((await hacer('pagado', n ? { pago: q.id, importe: n } : { pago: q.id })).ok) await sigue(i + 1) }
+      if (q.importe == null) hoja(<PedirImporte key={q.id} titulo={`¿Cuánto fue la de ${mesTxt(q.vence)}?`} boton="Guardar" omitir="No me acuerdo" listo={fin} />); else await fin(null) }
+    await sigue(0)
   }
   const cambiar = () => hoja(<PedirImporte titulo={`Importe nuevo: ${c.nombre}`} inicial={p.importe} boton="Guardar" listo={n => hacer('cambiar_importe', { concepto: c.id, importe: n })} />)
   const pagar = async () => {
@@ -75,16 +83,19 @@ export function TarjetaPago({ p }: { p: Pago }) {
     {titulo}{pagina && p.importe == null ? <p>El importe se ve al entrar a pagar.</p> : importe}
     {pagina && c.cliente && <p className="destino">Número de cliente <strong>{c.cliente}</strong></p>}
     {transfiere && c.alias && <p className="destino">Para <strong>{c.titular ?? 'titular sin cargar'}</strong><br />Alias <strong>{c.alias}</strong></p>}
+    {otra && <p>También llegó la de {mesTxt(otra.vence)}. Podés pagar las dos juntas o dejarla para después.</p>}
     {cobro}{subio}
     {salio && <div className="pregunta"><p><strong>¿Lo pagaste?</strong></p>
       <Boton tipo="principal" onClick={() => pagado()}>Sí, lo pagué</Boton>
+      {otra && <Boton onClick={lasDos}>Sí, pagué las dos</Boton>}
       <Boton onClick={() => marcarSalida(false)}>Todavía no</Boton></div>}
     {!salio && <>
       {puede && <><Boton tipo="principal" onClick={pagar}>Pagar</Boton>
-        <p className="ayuda">{pagina ? `Se abre la página de ${c.nombre.toLowerCase()}. ${c.cliente ? 'Pegá el número, que ya queda copiado, revisá' : 'Revisá'} el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
+        <p className="ayuda">{pagina ? `Se abre la página de pago. ${c.cliente ? 'Pegá el número, que ya queda copiado, revisá' : 'Revisá'} el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
       {!puede && transfiere && !c.alias && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
       {!puede && !transfiere && <p className="ayuda">Se paga con el botón que llega en el correo.</p>}
-      <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>Ya lo pagué</Boton>
+      <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>{otra ? `Ya pagué la de ${mesTxt(p.vence)}` : 'Ya lo pagué'}</Boton>
+      {otra && <Boton onClick={lasDos}>Ya pagué las dos</Boton>}
       {c.permite_efectivo && <Boton onClick={() => pagado('efectivo')}>Pagué en efectivo</Boton>}
     </>}
     {pagina && c.cliente && <div className="fila"><Boton tipo="chico" onClick={() => copiar(c.cliente!, 'Número')}>Copiar número</Boton></div>}
