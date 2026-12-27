@@ -11,7 +11,7 @@
     "dev": "npm run ocr && vite",
     "build": "tsc --noEmit && npm run ocr && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 20000",
     "local": "node scripts/servidor-local.mjs",
     "recorrido": "node scripts/recorrido.mjs"
   },

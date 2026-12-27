@@ -34,16 +34,16 @@ test('un aumento de más de 15 % se avisa al administrador', async () => {
 })
 test('correo de respaldo: lo que no llegó, una sola vez', async () => {
   const { c, sync } = await armar('2027-01-04 09:00')
-  await c.reloj('2027-01-04 10:00')
+  await c.reloj('2027-01-07 10:00'); await c.db.exec('select privado.cada_hora()')
   const t = (await c.uno('select tareas_tomar() r')).r.filter((x: any) => x.para === c.ids.mama.id && x.entidad === 'pago')
   await c.db.query('select tareas_cerrar($1,false,$2)', [t.map((x: any) => x.id), 'x'])
   const r = await sync(); expect(r.correos.length).toBeGreaterThan(0); expect(r.correos[0].para).toBe('mama@ejemplo.com'); expect(r.cron_ok).toBe(true)
   expect((await sync()).correos).toEqual([])
-  await c.reloj('2027-01-04 13:30'); expect((await sync()).cron_ok).toBe(false)
+  await c.reloj('2027-01-07 13:30'); expect((await sync()).cron_ok).toBe(false)
 })
-test('si no llegó la factura avisa 3 días antes; si se corta la lectura también', async () => {
-  const { c, sync } = await armar('2027-01-05 09:00')
-  await sync([]); await c.reloj('2027-01-07 00:00'); await c.db.exec('select privado.cada_hora()')
+test('si no llegó la factura avisa cuando empiezan los días de pago; si se corta la lectura también', async () => {
+  const { c, sync } = await armar('2027-01-08 09:00')
+  await sync([]); await c.reloj('2027-01-10 00:00'); await c.db.exec('select privado.cada_hora()')
   expect((await c.avisos(`clave like 'sin_factura:%'`)).map(a => a.titulo)).toEqual(['No llegó la factura de luz'])
   expect((await c.avisos(`clave like 'falla:correo:%'`)).length).toBe(1)
 })

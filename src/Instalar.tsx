@@ -28,13 +28,13 @@ export function Conexiones() {
 
 /** Solo lo que falta. Cuando no falta nada, desaparece. */
 export function Falta() {
-  const { e } = useCasa(); const a = e.admin!, c = (id: string) => e.conceptos.find(x => x.id === id)
+  const { e } = useCasa(); const a = e.admin!
   const sin = e.personas.filter(p => p.activo && !p.email).map(p => p.nombre), noEntro = e.personas.filter(p => p.activo && p.email && !p.entro).map(p => p.nombre), noAvisos = e.personas.filter(p => p.activo && p.entro && !p.dispositivos).map(p => p.nombre)
-  const alias = ['expensas', 'bidones', 'camion'].filter(i => !c(i)?.alias || !c(i)?.titular).map(i => c(i)?.nombre), importes = ['expensas', 'bidones', 'camioneta', 'auto'].filter(i => !c(i)?.importe).map(i => c(i)?.nombre)
+  const alias = e.conceptos.filter(c => c.tipo === 'transferencia' && (!c.alias || !c.titular)).map(c => c.nombre), importes = e.conceptos.filter(c => c.mensual && c.tipo !== 'factura' && !c.importe).map(c => c.nombre), correos = e.conceptos.filter(c => c.tipo === 'factura' && !a.config[`correo_${c.id}`]).map(c => c.nombre)
   const l = (x: (string | undefined)[]) => x.join(', '), lat = (x: string) => a.latidos?.some(q => q.proceso === x)
   const xs = [sin.length && ['Personas y permisos', `Falta la cuenta de Google de ${l(sin)}`], noEntro.length && ['Preparar un celular', `Todavía no entró: ${l(noEntro)}`], noAvisos.length && ['Preparar un celular', `Sin avisos activados: ${l(noAvisos)}`],
-    alias.length && ['Pagos: alias, importes y responsables', `Falta alias o titular: ${l(alias)}`], importes.length && ['Pagos: alias, importes y responsables', `Falta el importe: ${l(importes)}`], !a.config.telefono_aguatero && ['Camión de agua y Mercado Pago', 'Falta el teléfono del aguatero'],
-    (!a.config.correo_luz || !a.config.correo_gas) && ['Correos, aumentos y menú', 'Falta de qué correo llegan las facturas de luz y gas'], !lat('correo') && ['Conectar Gmail y el sensor', 'Falta conectar el Gmail donde llegan las facturas'], !lat('sensor') && ['Conectar Gmail y el sensor', 'Falta conectar el sensor de la cisterna']].filter(Boolean) as [string, string][]
+    alias.length && ['Pagos: fechas, alias e importes', `Falta alias o titular: ${l(alias)}`], importes.length && ['Pagos: fechas, alias e importes', `Falta el importe: ${l(importes)}`], !a.config.telefono_aguatero && ['Camión de agua y Mercado Pago', 'Falta el teléfono del aguatero'],
+    correos.length && ['Correos, aumentos y menú', `Falta de qué correo llega la factura: ${l(correos)}`], !lat('correo') && ['Conectar Gmail y el sensor', 'Falta conectar el Gmail donde llegan las facturas'], !lat('sensor') && ['Conectar Gmail y el sensor', 'Falta conectar el sensor de la cisterna']].filter(Boolean) as [string, string][]
   if (!xs.length) return null
   return <article className="tarjeta"><header><h2>Falta configurar · {xs.length}</h2><p>Tocá cada cosa para ir</p></header><ul className="lista">{xs.map(([d, t]) => <li key={t}><button className="item" onClick={() => { const s = [...document.querySelectorAll('summary')].find(x => x.textContent === d); if (s) { (s.parentElement as HTMLDetailsElement).open = true; s.scrollIntoView({ block: 'start' }) } }}>{t}</button></li>)}</ul></article>
 }

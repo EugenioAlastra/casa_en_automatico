@@ -1,0 +1,64 @@
+import { expect, test } from 'vitest'
+import { casa } from './base'
+const mios = async (c: any, clave: string) => { const p = await c.pago(clave); return p && (await c.avisos(`entidad_id='${p.id}'`)).map((x: any) => `${x.cuando} ${x.nombre}`) }
+
+test('cambiar las fechas corre los avisos ya programados y queda guardado para los meses siguientes', async () => {
+  const c = await casa('2027-03-01 08:00'); await c.db.exec('select privado.generar_pagos()')
+  const con = (await c.estado('admin')).conceptos.find((x: any) => x.id === 'expensas')
+  const g = (d: any) => c.hacer('admin', 'guardar_concepto', { ...con, ...d })
+  expect((await g({ desde: 12, hasta: 5 })).ok).toBe(false); expect((await g({ desde: 0, hasta: 5 })).ok).toBe(false)
+  expect((await g({ desde: 8, hasta: 18, dias_admin: 6 })).ok).toBe(true)
+  expect(await mios(c, 'expensas:2027-03')).toEqual(['2027-03-08 10:00 Mamá', '2027-03-12 10:00 Administrador', '2027-03-17 10:00 Mamá', '2027-03-18 09:00 Mamá', '2027-03-18 18:00 Mamá'])
+  expect((await c.pago('expensas:2027-04')).v).toBe('2027-04-18')
+  await c.reloj('2027-04-02 00:00'); await c.db.exec('select privado.cada_hora()'); expect((await c.pago('expensas:2027-05')).v).toBe('2027-05-18')
+  expect((await c.hacer('mama', 'guardar_concepto', { id: 'expensas', desde: 1 })).ok).toBe(false)
+})
+test('la configuración la cambia solo el administrador', async () => {
+  const c = await casa('2027-01-04 09:00'); await c.db.exec('select privado.generar_pagos()')
+  const antes = JSON.stringify(await c.fila('select * from conceptos order by id')) + JSON.stringify(await c.fila('select * from config order by clave')), pago = (await c.pago('gas:2027-01')).id
+  const nuevo = { nombre: 'X', tipo: 'transferencia', categoria: 'otros', desde: 1, hasta: 2 }
+  for (const q of ['mama', 'papa', 'hermana'] as const) {
+    for (const [a, d] of [['guardar_concepto', { id: 'gas', desde: 2, hasta: 3 }], ['agregar_concepto', nuevo], ['eliminar_concepto', { id: 'gas' }], ['recuperar_concepto', { id: 'gas' }], ['guardar_ajustes', { correo_gas: 'a@b.com' }], ['guardar_config', { mensaje_aguatero: 'x' }],
+      ['guardar_persona', { id: c.ids[q].id, es_admin: true }], ['cargar_factura', { pago, importe: 1 }], ['anular_pago', { pago }], ['agregar_patente', { vence: '2027-05-05' }]] as const) expect((await c.hacer(q, a, d)).ok, `${q} ${a}`).toBe(false)
+    expect((await c.estado(q)).admin ?? null).toBeNull()
+  }
+  expect(JSON.stringify(await c.fila('select * from conceptos order by id')) + JSON.stringify(await c.fila('select * from config order by clave'))).toBe(antes)
+})
+test('una fecha de factura ya cargada no se pisa', async () => {
+  const c = await casa('2027-03-01 08:00'); await c.db.exec('select privado.generar_pagos()')
+  await c.hacer('admin', 'cargar_factura', { pago: (await c.pago('gas:2027-03')).id, importe: 100, vence: '2027-03-04' })
+  await c.hacer('admin', 'guardar_concepto', { id: 'gas', desde: 6, hasta: 9 })
+  expect((await c.pago('gas:2027-03')).v).toBe('2027-03-04'); expect((await c.pago('gas:2027-04')).v).toBe('2027-04-06')
+})
+test('agregar, eliminar y recuperar un pago', async () => {
+  const c = await casa('2027-02-20 08:00'); await c.db.exec('select privado.generar_pagos()')
+  const nuevo = { nombre: 'Internet', tipo: 'transferencia', categoria: 'servicios', desde: 5, hasta: 31, importe: 30000, alias: 'X.Y', titular: 'Z', dias_admin: 2, responsable: c.ids.mama.id }
+  expect((await c.hacer('mama', 'agregar_concepto', nuevo)).ok).toBe(false)
+  expect((await c.hacer('admin', 'agregar_concepto', { ...nuevo, tipo: 'raro' })).ok).toBe(false)
+  expect((await c.hacer('admin', 'agregar_concepto', nuevo)).ok).toBe(true); expect((await c.hacer('admin', 'agregar_concepto', nuevo)).ok).toBe(false)
+  const id = (await c.uno(`select id from conceptos where nombre='Internet'`)).id
+  expect(await mios(c, `${id}:2027-02`)).toEqual(['2027-02-24 10:00 Administrador', '2027-02-25 10:00 Mamá', '2027-02-26 09:00 Mamá', '2027-02-26 18:00 Mamá']) // febrero termina domingo 28
+  await c.hacer('mama', 'pagado', { pago: (await c.pago(`${id}:2027-02`)).id })
+  expect((await c.hacer('admin', 'eliminar_concepto', { id })).ok).toBe(true)
+  expect(await mios(c, `${id}:2027-03`)).toEqual([]); await c.reloj('2027-03-01 00:00'); await c.db.exec('select privado.cada_hora()'); expect(await c.pago(`${id}:2027-04`)).toBeUndefined()
+  const e = await c.estado('mama'); expect(e.conceptos.some((x: any) => x.id === id)).toBe(false); expect(e.eliminados).toMatchObject([{ id, nombre: 'Internet' }]); expect(e.pagos.filter((x: any) => x.concepto_id === id).map((x: any) => x.estado)).toEqual(['pagado'])
+  expect(JSON.stringify((await c.estado('hermana')).eliminados)).not.toContain('30000')
+  expect((await c.hacer('admin', 'recuperar_concepto', { id })).ok).toBe(true); expect((await mios(c, `${id}:2027-03`)).length).toBe(5)
+})
+test('si el mes ya pasó, el pago nuevo empieza el siguiente; una factura nueva también se lee del correo', async () => {
+  const c = await casa('2027-02-20 08:00')
+  expect((await c.hacer('admin', 'agregar_concepto', { nombre: 'Agua corriente', tipo: 'factura', categoria: 'servicios', desde: 3, hasta: 9, responsable: c.ids.mama.id })).ok).toBe(true)
+  const id = (await c.uno(`select id from conceptos where nombre='Agua corriente'`)).id
+  await c.db.exec('select privado.diaria()'); expect(await c.pago(`${id}:2027-02`)).toBeUndefined(); expect((await c.pago(`${id}:2027-03`)).v).toBe('2027-03-03')
+  expect((await c.hacer('admin', 'guardar_ajustes', { [`correo_${id}`]: 'f@agua.ejemplo.com' })).ok).toBe(true); expect((await c.hacer('admin', 'guardar_ajustes', { correo_x: 'a' })).ok).toBe(false)
+  const k = (await c.uno(`select valor from privado.ajustes where clave='clave_correo'`)).valor, sync = async (f: any = null) => (await c.como(null, 'select correo_sincronizar($1,$2::jsonb) r', [k, f && JSON.stringify(f)]))[0].r
+  expect((await sync()).remitentes[id]).toBe('f@agua.ejemplo.com')
+  expect((await sync([{ id: 'z', concepto: id, dominio: 'agua.ejemplo.com', autentico: true, importe: '900', vence: '2027-03-08' }])).resultado).toEqual({ z: 'cargada' })
+  expect((await mios(c, `${id}:2027-03`))[0]).toBe('2027-02-20 08:00 Mamá')
+})
+test('eliminar el camión: cargar la cisterna no crea un pago; los bidones no adelantan el suyo', async () => {
+  const c = await casa('2027-01-04 09:00'); await c.db.exec('select privado.generar_pagos()')
+  await c.hacer('admin', 'eliminar_concepto', { id: 'camion' }); await c.hacer('papa', 'cisterna_baja')
+  expect((await c.hacer('papa', 'ya_cargaron')).ok).toBe(true); expect(await c.fila(`select 1 from pagos where concepto_id='camion'`)).toEqual([])
+  expect((await mios(c, 'bidones:2027-01'))[0]).toBe('2027-01-10 10:00 Mamá')
+})

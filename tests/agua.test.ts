@@ -20,7 +20,7 @@ test('bidones: recorrido completo con quién y cuándo', async () => {
   expect((await c.hacer('mama', 'ya_cambiaron')).mensaje).toContain('Papá')
   const p = await c.pago('bidones:2027-01')
   const entrega = await c.avisos(`clave='pago:${p.id}:entrega'`)
-  expect(entrega.map(x => [x.nombre, x.cuando])).toEqual([['Mamá', '2027-01-06 13:00']])
+  expect(entrega).toEqual([]) // el pago se avisa desde el 10, no al cambiar los bidones
   await c.reloj('2027-01-06 18:20')
   expect((await c.hacer('mama', 'pagado', { pago: p.id, importe: 25000 })).ok).toBe(true)
   const h = (await c.como('admin', `select ver_historial(null, null) r`))[0].r.filter((x: any) => x.persona_id).map((x: any) => x.texto)

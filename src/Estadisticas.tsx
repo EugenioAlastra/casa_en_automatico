@@ -54,7 +54,7 @@ export function Estadisticas({ filtro }: { filtro: string }) {
   useEffect(() => { void supa.rpc('datos_panel').then(({ data }) => { if (data) { setP(data as C.Panel); guardar('panel', data) } }) }, [e])
   const listo = !!p
   useEffect(() => { const x = listo && filtro && document.getElementById('de-' + filtro) as HTMLDetailsElement | null; if (x) { x.open = true; x.scrollIntoView({ block: 'start' }) } }, [filtro, listo])
-  const cs = e.conceptos as C.Con[], ve = !!e.yo.ve_importes
+  const cs = [...e.conceptos, ...e.eliminados ?? []] as C.Con[], ve = !!e.yo.ve_importes
   const d = useMemo(() => { if (!p) return null; const m = C.movimientos(p, cs); return { m, au: C.aumentos(p, cs), casa: C.inflacionPropia(p, cs), res: C.resumen(p, cs, mes), por: C.porQue(m, mes, sumarMes(mes, -1)), viejas: C.conTarifasViejas(p, cs, mes), ah: C.ahorro(p, cs), prod: C.preciosPorProducto(p) } }, [p, cs, mes])
   if (!p || !d) return <p>Abriendo…</p>
   const hoyMes = e.hoy.slice(0, 7), ant = sumarMes(mes, -1), este = C.delMes(d.m, mes), t = C.total(este), tAnt = C.total(C.delMes(d.m, ant)), tAnio = C.total(C.delMes(d.m, sumarMes(mes, -12))), ver = (m: C.Mov[], titulo: string) => hoja(<Registros m={m} titulo={titulo} />)

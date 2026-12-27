@@ -35,8 +35,10 @@ test('botón de la notificación: un solo uso y solo sus acciones', async () => 
   await c.db.exec('select privado.generar_pagos()')
   const p = await c.pago('camioneta:2027-01')
   const r = async (tk: string, a: string) => (await c.como(null, `select responder_aviso($1,$2) r`, [tk, a]))[0].r
+  await c.reloj('2027-01-07 08:00')
   const antes = (await c.avisos(`entidad_id='${p.id}' and p.nombre='Mamá'`))[0]
   expect((await r(antes.token, 'pagado')).ok).toBe(false) // todavía no se envió
+  await c.reloj('2027-01-07 09:00')
   const [t] = (await tomar(c)).filter((x: any) => x.entidad_id === p.id)
   await c.db.query(`select tareas_cerrar($1, true)`, [[t.id]])
   expect((await r(t.token, 'guardar_persona')).ok).toBe(false)

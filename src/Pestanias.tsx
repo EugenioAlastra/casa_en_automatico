@@ -12,16 +12,16 @@ const pagadosEn = (ps: Pago[], mes: string) => ps.filter(p => p.estado === 'paga
 
 export function Hoy({ extra }: { extra: React.ReactNode }) {
   const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido, tanda, vispera } = useAgua()
-  const cambioEsteMes = e.tandas.some(t => t.cambiados_en && diaDe(t.cambiados_en).startsWith(e.hoy.slice(0, 7)))
+  const esperaFactura = (p: Pago) => concepto(p.concepto_id).tipo === 'factura' && p.vence_estimado && !p.importe_confirmado // todavía no hay nada para pagar
   const mios = pendientes(e.pagos).filter(p => {
-    const c = concepto(p.concepto_id), d = diasEntre(e.hoy, p.vence)
-    if (c.tipo === 'presencial') return d <= 10 && (p.anotado ? p.anotado === e.yo.id : e.yo.avisa_patentes || e.yo.es_admin)
-    if (!debePagar(e, p)) return false
-    if (c.tipo === 'debito') return d < 0 || (d <= 7 && !p.saldo_ok_en)
-    return d <= 7 || (c.id === 'bidones' && cambioEsteMes && p.periodo.slice(0, 7) === e.hoy.slice(0, 7))
+    const c = concepto(p.concepto_id)
+    if (c.id === 'patentes') return diasEntre(e.hoy, p.vence) <= 10 && (p.anotado ? p.anotado === e.yo.id : e.yo.avisa_patentes || e.yo.es_admin)
+    if (!debePagar(e, p) || esperaFactura(p)) return false
+    if (c.tipo === 'debito' && p.saldo_ok_en) return p.vence < e.hoy
+    return !p.avisa_desde || p.avisa_desde <= e.hoy
   })
-  const ajenos = e.yo.es_admin ? pendientes(e.pagos).filter(p => !mios.includes(p) && !debePagar(e, p) && diasEntre(e.hoy, p.vence) <= 1) : []
-  const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 4) : []
+  const ajenos = e.yo.es_admin ? pendientes(e.pagos).filter(p => !mios.includes(p) && !debePagar(e, p) && !esperaFactura(p) && (!p.avisa_desde || p.avisa_desde <= e.hoy) && diasEntre(e.hoy, p.vence) <= (concepto(p.concepto_id).dias_admin ?? 1)) : []
+  const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
   const verBidones = !!tanda && (tanda.estado === 'afuera' || e.yo.avisa_bidones) || (vispera && e.yo.avisa_bidones)
   const compras = TarjetaCompras()

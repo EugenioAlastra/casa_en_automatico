@@ -89,13 +89,13 @@ export function App() {
       const mudo = ['abrio_pago', 'elegir_super'].includes(accion)
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
-      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
+      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
       if (!r.enCola) await refrescar()
       return r
     },
     ir: (p, f = '') => { setPes(p); setFiltro(f); scrollTo(0, 0) },
     nombre: id => e.personas.find(p => p.id === id)?.nombre ?? 'el sensor',
-    concepto: id => e.conceptos.find(c => c.id === id) ?? { id, nombre: id, tipo: 'transferencia', categoria: 'otros', orden: 99, responsable: '' },
+    concepto: id => e.conceptos.find(c => c.id === id) ?? e.eliminados?.find(c => c.id === id) ?? { id, nombre: id, tipo: 'transferencia', categoria: 'otros', orden: 99, responsable: '' },
   }), [e, avisar, refrescar])
 
   const salir = async () => { await supa.auth.signOut(); for (const k of ['estado', 'panel', 'cola']) localStorage.removeItem(k); setE(null); setAfuera(false) }
@@ -122,7 +122,7 @@ export function App() {
     <div className="arriba"><h1>{titulo}</h1><button className="icono" onClick={() => setGuia(0)}>Ayuda</button>
       {e.yo.es_admin && <button className="icono" onClick={() => casa.ir(pes === 'config' ? 'hoy' : 'config')}>{pes === 'config' ? 'Cerrar' : 'Configurar'}</button>}</div>
     {sinRed && <p className="sinred">No hay internet. Ves lo último que se guardó.</p>}
-    <main>{pes === 'hoy' ? <Hoy extra={extra} /> : pes === 'agua' ? <Agua /> : pes === 'compras' ? <Compras /> : pes === 'pagos' ? <Pagos /> : pes === 'estadisticas' ? <Estadisticas filtro={filtro} /> : <Config abrir={filtro} />}
+    <main>{pes === 'hoy' ? <Hoy extra={extra} /> : pes === 'agua' ? <Agua /> : pes === 'compras' ? <Compras /> : pes === 'pagos' ? <Pagos /> : pes === 'estadisticas' ? <Estadisticas filtro={filtro} /> : e.yo.es_admin ? <Config abrir={filtro} /> : <Hoy extra={extra} />}
       {pes === 'config' && <Boton tipo="texto" onClick={salir}>Cerrar sesión</Boton>}</main>
     <div className="toast" role="status">{aviso && <div key={aviso.n}><span>{aviso.m}</span>{aviso.deshacer && <button onClick={() => { const h = aviso.deshacer; setAviso(null); void casa.hacer('deshacer', { historial_id: h }) }}>Deshacer</button>}</div>}</div>
     <nav>{MENU.map(([id, t, d]) => <button key={id} aria-current={pes === id ? 'page' : undefined} onClick={() => casa.ir(id)}><svg viewBox="0 0 24 24" aria-hidden="true">{d}</svg>{t}</button>)}</nav>

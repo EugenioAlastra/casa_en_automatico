@@ -14,6 +14,38 @@ const leerForm = (ev: FormEvent<HTMLFormElement>, importes: string[] = []) => {
 }
 const Si = ({ n, t, v }: { n: string; t: string; v?: boolean }) => <label className="si"><input type="checkbox" name={n} defaultChecked={v} /> {t}</label>
 
+const TIPOS = { transferencia: 'Transferencia (con alias)', factura: 'Factura que llega con otro importe cada vez', aprobacion: 'Se aprueba en el banco', debito: 'Se debita sola', presencial: 'En persona' }
+const CATEGORIAS = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', otros: 'Otros' }
+
+/** Fechas, datos y alta o baja de cada pago. Un formulario por vez. */
+function Pagos() {
+  const { e, hacer } = useCasa(); const [id, setId] = useState(e.conceptos[0]?.id ?? 'nuevo'), [tipoNuevo, setTipoNuevo] = useState<keyof typeof TIPOS>('transferencia')
+  const c = e.conceptos.find(x => x.id === id), tipo = c?.tipo ?? tipoNuevo, mensual = !c || c.mensual
+  const enviar = async (ev: FormEvent<HTMLFormElement>) => { const f = ev.currentTarget, v = leerForm(ev, ['importe']); if (!v) return
+    const r = await hacer(c ? 'guardar_concepto' : 'agregar_concepto', c ? { ...v, id: c.id } : v); if (r.ok && !c) f.reset() }
+  return <>
+    <label>Qué pago<select value={c?.id ?? 'nuevo'} onChange={ev => setId(ev.target.value)}>{e.conceptos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}<option value="nuevo">+ Agregar un pago nuevo</option></select></label>
+    <form key={c ? JSON.stringify(c) : 'nuevo'} onSubmit={enviar}>
+      <label>Nombre<input name="nombre" required maxLength={40} defaultValue={c?.nombre} placeholder="Internet" autoComplete="off" /></label>
+      {!c && <><label>Cómo se paga<select name="tipo" value={tipoNuevo} onChange={ev => setTipoNuevo(ev.target.value as keyof typeof TIPOS)}>{Object.entries(TIPOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+        <label>Categoría<select name="categoria" defaultValue="servicios">{Object.entries(CATEGORIAS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label></>}
+      {mensual ? <><label>Avisar desde el día<input name="desde" type="number" min="1" max="31" required defaultValue={c?.dia_desde} /></label>
+        <label>{tipo === 'debito' ? 'Se debita el día' : 'Vence el día'}<input name="hasta" type="number" min="1" max="31" required defaultValue={c?.dia_hasta ?? c?.dia_vence} /></label>
+        <label>Si sigue pendiente, avisarme a mí (días antes de vencer)<input name="dias_admin" type="number" min="0" max="20" required defaultValue={c?.dias_admin ?? 1} /></label>
+        <p className="ayuda">Se repite todos los meses. {tipo === 'factura' ? 'Cuando llega la factura se avisa en el momento y vale la fecha que trae.' : 'Si vence en fin de semana o feriado, se avisa el día hábil anterior.'}</p></>
+        : <p className="ayuda">{c?.id === 'patentes' ? 'Las fechas se cargan en «Agregar una patente».' : 'Se avisa cuando cargan la cisterna.'}</p>}
+      {tipo === 'transferencia' && <><label>Alias o CBU<input name="alias" defaultValue={c?.alias ?? ''} autoCapitalize="characters" autoComplete="off" /></label><label>Titular<input name="titular" defaultValue={c?.titular ?? ''} autoComplete="off" /></label></>}
+      {tipo !== 'factura' && <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c?.importe ?? ''} /></label>}
+      {tipo !== 'factura' && <label>{tipo === 'presencial' ? 'Dónde se paga' : 'Se paga desde'}<input name="cuenta" defaultValue={c?.cuenta ?? (tipo === 'transferencia' ? 'Mercado Pago' : '')} /></label>}
+      <label>Responsable<select name="responsable" defaultValue={c?.responsable ?? e.conceptos.find(x => x.id === 'expensas')?.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+      <Si n="permite_efectivo" t="Se puede pagar en efectivo" v={c?.permite_efectivo} />
+      <button className="boton principal">{c ? 'Guardar' : 'Agregar'}</button>
+      {c && <Boton tipo="texto" onClick={async () => { if ((await hacer('eliminar_concepto', { id: c.id })).ok) setId(e.conceptos.find(x => x.id !== c.id)?.id ?? 'nuevo') }}>Eliminar este pago</Boton>}
+    </form>
+    {!!e.eliminados?.length && <><h3>Eliminados</h3><p className="ayuda">Lo que ya se pagó sigue en el historial y en las estadísticas.</p>{e.eliminados.map(x => <Boton key={x.id} onClick={() => hacer('recuperar_concepto', { id: x.id })}>Volver a agregar {x.nombre}</Boton>)}</>}
+  </>
+}
+
 export function Config({ abrir }: { abrir: string }) {
   const { e, hacer, concepto, nombre } = useCasa(); const a = e.admin!
   const [pago, setPago] = useState('')
@@ -30,7 +62,7 @@ export function Config({ abrir }: { abrir: string }) {
         {concepto(p.concepto_id).tipo === 'factura' && <><label>Enlace del botón de pago<input name="enlace" type="url" placeholder="https://" defaultValue={p.enlace ?? ''} /></label>
           <label>Consumo (opcional)<input name="consumo" inputMode="decimal" defaultValue={p.consumo ?? ''} /></label>
           <label>Unidad<select name="consumo_unidad" defaultValue={p.consumo_unidad ?? (p.concepto_id === 'luz' ? 'kWh' : 'm³')}><option>kWh</option><option>m³</option></select></label></>}
-        <button className="boton principal">Guardar</button></form> : <p>No hay pagos pendientes.</p>}</details>
+        <button className="boton principal">Guardar</button><Boton tipo="texto" onClick={() => hacer('anular_pago', { pago: p.id })}>Este no hay que pagarlo</Boton></form> : <p>No hay pagos pendientes.</p>}</details>
 
     <details className="tarjeta"><summary>Agregar una patente</summary><form onSubmit={enviar('agregar_patente', {}, ['importe'])}>
       <label>Vence el<input name="vence" type="date" required min={e.hoy} /></label><label>Importe (opcional)<input name="importe" inputMode="decimal" /></label>
@@ -43,14 +75,7 @@ export function Config({ abrir }: { abrir: string }) {
       <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="avisa_compras" t="Avisos de compras" v={x.avisa_compras} /><Si n="activo" t="Puede entrar" v={x.activo} />
       <button className="boton">Guardar</button><Boton tipo="texto" onClick={() => hacer('aviso_prueba', { persona: x.id })}>Enviar aviso de prueba</Boton></form>)}</details>
 
-    <details className="tarjeta"><summary>Pagos: alias, importes y responsables</summary>{e.conceptos.map(c => <form key={c.id + c.importe} className="bloque" onSubmit={enviar('guardar_concepto', { id: c.id }, ['importe'])}>
-      <h3>{c.nombre}</h3>
-      <label>Alias o CBU<input name="alias" defaultValue={c.alias ?? ''} autoCapitalize="characters" autoComplete="off" /></label><label>Titular<input name="titular" defaultValue={c.titular ?? ''} autoComplete="off" /></label>
-      <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c.importe ?? ''} /></label>
-      {c.mensual && <label>Día en que vence<input name="dia_vence" type="number" min="1" max="28" defaultValue={c.dia_vence} /></label>}
-      <label>Se paga desde<input name="cuenta" defaultValue={c.cuenta ?? ''} /></label>
-      <label>Responsable<select name="responsable" defaultValue={c.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-      <Si n="permite_efectivo" t="Se puede pagar en efectivo" v={c.permite_efectivo} /><button className="boton">Guardar</button></form>)}</details>
+    <details className="tarjeta"><summary>Pagos: fechas, alias e importes</summary><Pagos /></details>
 
     <details className="tarjeta"><summary>Camión de agua y Mercado Pago</summary><form onSubmit={enviar('guardar_config')}>
       <label>Teléfono del aguatero (con código de país: 549…)<input name="telefono_aguatero" type="tel" defaultValue={a.config.telefono_aguatero ?? ''} /></label>
@@ -59,8 +84,8 @@ export function Config({ abrir }: { abrir: string }) {
       <label>Enlace para abrir Mercado Pago<input name="url_mercado_pago" type="url" required defaultValue={a.config.url_mercado_pago} /></label><button className="boton principal">Guardar</button></form></details>
 
     <details className="tarjeta"><summary>Correos, aumentos y menú</summary><form onSubmit={ev => { const v = leerForm(ev); if (v) void hacer('guardar_ajustes', { ...v, menu_activo: v.menu_activo ? 'si' : 'no' }) }}>
-      {(['luz', 'gas'] as const).map(k => <div className="bloque" key={k}><label>Correo que manda la factura de {k}<input name={`correo_${k}`} defaultValue={a.config[`correo_${k}`] ?? ''} placeholder="facturas@empresa.com" autoCapitalize="none" autoComplete="off" /></label>
-        <label>Página del botón de pago de {k}<input name={`enlace_${k}`} defaultValue={a.config[`enlace_${k}`] ?? ''} placeholder="pagos.empresa.com" autoCapitalize="none" autoComplete="off" /></label></div>)}
+      {e.conceptos.filter(c => c.tipo === 'factura').map(({ id: k, nombre: q }) => <div className="bloque" key={k}><label>Correo que manda la factura de {q.toLowerCase()}<input name={`correo_${k}`} defaultValue={a.config[`correo_${k}`] ?? ''} placeholder="facturas@empresa.com" autoCapitalize="none" autoComplete="off" /></label>
+        <label>Página del botón de pago de {q.toLowerCase()}<input name={`enlace_${k}`} defaultValue={a.config[`enlace_${k}`] ?? ''} placeholder="pagos.empresa.com" autoCapitalize="none" autoComplete="off" /></label></div>)}
       <label>Avisarme si algo sube más de (%)<input name="tope_aumento" type="number" min="1" max="999" required defaultValue={e.tope_aumento} /></label>
       <Si n="menu_activo" t="Proponer el menú todos los jueves" v={a.config.menu_activo === 'si'} /><button className="boton principal">Guardar</button></form></details>
     <details className="tarjeta"><summary>Conectar Gmail y el sensor</summary><Conexiones /></details>

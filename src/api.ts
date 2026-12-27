@@ -5,9 +5,9 @@ export const supa = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.
 export type Persona = { id: string; nombre: string; email?: string | null; es_admin?: boolean; vista_simple?: boolean; ve_importes?: boolean
   avisa_bidones?: boolean; avisa_patentes?: boolean; avisa_compras?: boolean; activo?: boolean; entro?: boolean; dispositivos?: number }
 export type Concepto = { id: string; nombre: string; tipo: 'factura' | 'transferencia' | 'aprobacion' | 'debito' | 'presencial'; categoria: string; orden: number
-  responsable: string; mensual?: boolean; dia_vence?: number; importe?: number | null; importe_fijo?: boolean; alias?: string | null; titular?: string | null
+  responsable: string; mensual?: boolean; dia_vence?: number; dia_desde?: number; dia_hasta?: number | null; dias_admin?: number; importe?: number | null; importe_fijo?: boolean; alias?: string | null; titular?: string | null
   cobro_cambio?: string | null; cuenta?: string | null; permite_efectivo?: boolean }
-export type Pago = { id: string; concepto_id: string; periodo: string; vence: string; vence_estimado: boolean; estado: 'pendiente' | 'pagado'
+export type Pago = { id: string; concepto_id: string; periodo: string; vence: string; vence_estimado: boolean; avisa_desde?: string | null; estado: 'pendiente' | 'pagado'
   importe?: number | null; importe_confirmado?: boolean; importe_anterior?: number | null; enlace?: string | null; pagado_en?: string | null; pagado_por?: string | null
   medio?: string | null; saldo_ok_en?: string | null; anotado?: string | null; consumo?: number | null; consumo_unidad?: string | null }
 export type Pedido = { id: string; estado: 'baja' | 'pedida' | 'cargada'; baja_en: string; baja_por: string; pedida_en?: string; pedida_por?: string; cargada_en?: string; cargada_por?: string }
@@ -20,7 +20,7 @@ export type EstadoCompras = { items: Item[]; sugerencias: Sugerencia[]; frecuent
   comidas: { id: string; nombre: string; ingredientes: { nombre: string; cantidad: string | null }[] }[]; menu: Record<string, string> }
 export type Estado = {
   compras: EstadoCompras; tope_aumento: number
-  yo: Persona; hoy: string; ahora: string; personas: Persona[]; conceptos: Concepto[]; pagos: Pago[]; pedidos: Pedido[]; tandas: Tanda[]
+  yo: Persona; hoy: string; ahora: string; personas: Persona[]; conceptos: Concepto[]; eliminados?: Concepto[]; pagos: Pago[]; pedidos: Pedido[]; tandas: Tanda[]
   proximo_reparto: string; reparto_salteado: boolean; es_responsable_cisterna: boolean; responsable_cisterna: string; enlace_aguatero: string | null
   url_mercado_pago: string; vapid: string | null; mis_dispositivos: number
   admin: null | { uso?: { mb: number; avisos: number }; config: Record<string, string>; latidos: { proceso: string; ultimo: string; ok: boolean; detalle: string | null }[] | null; toques: Record<string, number> | null

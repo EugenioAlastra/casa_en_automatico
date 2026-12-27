@@ -37,10 +37,10 @@ try {
   await reloj('2027-01-04 19:40'); await sql('select privado.cada_hora()')
   // Administrador: configura
   const adm = await entrar('admin'); await b(adm, 'Configurar').click()
-  await adm.getByText('Pagos: alias, importes y responsables').click()
+  await adm.getByText('Pagos: fechas, alias e importes').click()
   for (const [n, alias, imp] of [['Expensas', 'BARRIO.EJEMPLO.MP', '95.000'], ['Bidones de agua', 'BIDON.EJEMPLO.MP', '24.500'], ['Camión de agua', 'CAMION.EJEMPLO.MP', '80.000'], ['Cuota de la camioneta', '', '410000'], ['Cuota del auto', '', '350000']]) {
-    const f = adm.locator('form.bloque', { has: adm.getByRole('heading', { name: n, exact: true }) })
-    await f.getByLabel('Alias o CBU').fill(alias); await f.getByLabel('Titular').fill('Titular Ejemplo'); await f.getByLabel('Importe habitual').fill(imp)
+    const f = adm.locator('details', { has: adm.getByLabel('Qué pago') }); await f.getByLabel('Qué pago').selectOption({ label: n })
+    if (alias) { await f.getByLabel('Alias o CBU').fill(alias); await f.getByLabel('Titular').fill('Titular Ejemplo') } await f.getByLabel('Importe habitual').fill(imp)
     await f.getByRole('button', { name: 'Guardar' }).click(); await toast(adm, 'Listo'); await adm.waitForTimeout(150)
   }
   await adm.getByText('Camión de agua y Mercado Pago').click(); await adm.getByLabel(/Teléfono del aguatero/).fill('5492610000000')
@@ -82,11 +82,12 @@ try {
   for (const t of ['Agua', 'Pagos', 'Estadísticas']) { await b(he, t).click(); await he.waitForTimeout(300); assert.doesNotMatch(await he.locator('main').innerText(), /\$\d|EJEMPLO/, `hermana ve importes en ${t}`) }
   await foto(he, 'hermana-estadisticas', true)
   await pa.reload(); await b(pa, 'Cisterna baja').click(); await toast(pa, 'Ya se avisó')
-  await ma.reload(); await ma.getByRole('heading', { name: 'Bidones de agua' }).waitFor()
+  await ma.reload(); await b(ma, 'Ya lo envié').waitFor(); assert.equal(await ma.getByRole('heading', { name: 'Bidones de agua' }).count(), 0, 'bidones no aparece antes del 10')
+  for (const x of [ma, pa, he]) assert.equal(await b(x, 'Configurar').count(), 0, 'solo el administrador configura')
   assert.match(await ma.getByRole('link', { name: 'Pedir agua' }).getAttribute('href'), /^https:\/\/wa\.me\/5492610000000\?text=Hola/)
   await foto(ma, 'mama-hoy-miercoles', true)
   await b(ma, 'Ya lo envié').click(); await toast(ma, 'Listo'); await pa.reload(); await b(pa, 'Ya cargaron').click(); await toast(pa, 'Listo')
-  await ma.reload(); await b(ma, 'Pagué en efectivo').click(); await toast(ma, 'Listo'); await b(ma, 'Ya la aprobé').click(); await toast(ma, 'Listo')
+  await ma.reload(); await b(ma, 'Pagué en efectivo').click(); await toast(ma, 'Listo'); assert.equal(await b(ma, 'Ya la aprobé').count(), 0, 'la camioneta aparece el 7'); await reloj('2027-01-07 09:00'); await ma.reload(); await b(ma, 'Ya la aprobé').click(); await toast(ma, 'Listo')
   for (const [t, n] of [['Agua', 'agua'], ['Pagos', 'pagos'], ['Compras', 'compras'], ['Estadísticas', 'estadisticas']]) { await b(ma, t).click(); await ma.waitForTimeout(300); await revisar(ma); await foto(ma, `mama-${n}`, true) }
   const [baja] = await Promise.all([ma.waitForEvent('download'), (async () => { await ma.getByText('Filtrar o descargar').click(); await b(ma, 'Descargar planilla (CSV)').click() })()]); assert.match(baja.suggestedFilename(), /\.csv$/)
   // Letra del celular al doble y modo oscuro
@@ -135,9 +136,20 @@ try {
   await he.reload(); await b(he, 'Estadísticas').click(); await he.getByText('Más estadísticas').waitFor(); assert.equal(await he.getByText('Lo más importante').count(), 0); assert.doesNotMatch(await he.locator('main').innerText(), /300\.000|45\.000/); await foto(he, 'hermana-panel', true)
   await adm.reload(); await b(adm, 'Configurar').click(); await adm.getByText(/Falta configurar/).waitFor(); await foto(adm, 'admin-falta'); await adm.getByText(/Falta de qué correo/).click(); await adm.getByLabel(/Correo que manda la factura de luz/).waitFor()
 
+  // Pagos configurables: agregar, cambiar fechas, eliminar y recuperar
+  await adm.reload(); await b(adm, 'Configurar').click(); await adm.getByText('Pagos: fechas, alias e importes').click(); await foto(adm, 'admin-pagos', true)
+  const pg = adm.locator('details', { has: adm.getByText('Pagos: fechas, alias e importes') })
+  await pg.getByLabel('Qué pago').selectOption('nuevo'); await pg.getByLabel('Nombre').fill('Internet'); await pg.getByLabel('Avisar desde el día').fill('12'); await pg.getByLabel('Vence el día').fill('20'); await revisar(adm); await foto(adm, 'admin-pago-nuevo', true)
+  await pg.getByRole('button', { name: 'Agregar', exact: true }).click(); await toast(adm, 'se agregó Internet')
+  await pg.getByLabel('Qué pago').selectOption({ label: 'Internet' }); assert.equal(await pg.getByLabel('Vence el día').inputValue(), '20')
+  await pg.getByLabel('Vence el día').fill('22'); await pg.getByRole('button', { name: 'Guardar' }).click(); await toast(adm, 'Listo')
+  assert.match((await sql(`select max(vence)::text v from pagos where concepto_id=(select id from conceptos where nombre='Internet')`))[0].v, /-22$/)
+  await pg.getByRole('button', { name: 'Eliminar este pago' }).click(); await toast(adm, 'se eliminó'); await b(adm, 'Volver a agregar Internet').click(); await toast(adm, 'volvió a la lista')
+
   // Notificación: se muestra, y el botón registra sin abrir la app
   const pagoLuz = (await sql(`select id from pagos where clave='luz:2027-01'`))[0].id
-  await reloj('2027-01-08 09:00'); const [t] = (await sql('select tareas_tomar() r'))[0].r.filter(x => x.entidad_id === pagoLuz && x.acciones.some(a => a.id === 'pagado'))
+  await sql(`update pagos set importe=21000, importe_confirmado=true, vence='2027-01-10', vence_estimado=false where id='${pagoLuz}'; select privado.programar_pago('${pagoLuz}')`)
+  const [t] = (await sql('select tareas_tomar() r'))[0].r.filter(x => x.entidad_id === pagoLuz && x.acciones.some(a => a.id === 'pagado'))
   const sw = ma.context().serviceWorkers()[0] ?? await ma.context().waitForEvent('serviceworker')
   await ma.context().grantPermissions(['notifications', 'clipboard-read', 'clipboard-write'], { origin: W })
   const msj = { titulo: t.titulo, cuerpo: t.cuerpo, acciones: [{ id: 'pagado', titulo: 'Ya lo pagué' }], tokens: [t.token], ver: 'pago:' + pagoLuz, etiqueta: 'x' }
