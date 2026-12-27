@@ -1,5 +1,4 @@
-:root { --fondo:#f4f4f4; --hoja:#fff; --tinta:#161616; --suave:#555; --linea:#d4d4d4; --boton:#e8e8e8; --fuerte:#1c1c1c; --sobre:#fff; --urgente:#b3261e; color-scheme: light dark }
-@media (prefers-color-scheme: dark) { :root { --fondo:#141414; --hoja:#212121; --tinta:#f2f2f2; --suave:#b8b8b8; --linea:#3d3d3d; --boton:#343434; --fuerte:#f2f2f2; --sobre:#141414; --urgente:#ff8a80 } }
+:root { --fondo:#f4f4f4; --hoja:#fff; --tinta:#161616; --suave:#555; --linea:#d4d4d4; --boton:#e8e8e8; --fuerte:#1c1c1c; --sobre:#fff; --urgente:#b3261e; color-scheme: only light }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 body { margin: 0; background: var(--fondo); color: var(--tinta); font: 1rem/1.45 system-ui, sans-serif; -webkit-text-size-adjust: 100% }
 h1, h2, h3, p { margin: 0 } h1 { font-size: 1.5em; flex: 1 } h2 { font-size: 1.25em; line-height: 1.25 } h3 { font-size: 1.05em }

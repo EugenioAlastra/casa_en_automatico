@@ -18,7 +18,7 @@ try {
   nav = await chromium.launch({ channel: 'chromium' }) // el modo completo permite notificaciones
   const errores = []
   const entrar = async (q, disp = 'Pixel 7', guia = 3, extra = {}) => {
-    const ctx = await nav.newContext({ ...devices[disp], defaultBrowserType: undefined, locale: 'es-AR', permissions: disp === 'Pixel 7' ? ['clipboard-read', 'clipboard-write'] : [], ...extra })
+    const ctx = await nav.newContext({ ...devices[disp], defaultBrowserType: undefined, locale: 'es-AR', colorScheme: 'dark', permissions: disp === 'Pixel 7' ? ['clipboard-read', 'clipboard-write'] : [], ...extra })
     const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 86400
     const s = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: us[q], exp, role: 'authenticated' })}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 86400, expires_at: exp, user: { id: us[q], email: q + '@ejemplo.com' } }
     await ctx.addInitScript(([s, g]) => { if (!localStorage.getItem('sb-localhost-auth-token')) { localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)); if (g) localStorage.setItem('guia', g) } }, [s, guia])
@@ -38,7 +38,7 @@ try {
   // Administrador: configura
   const adm = await entrar('admin'); await b(adm, 'Configurar').click()
   await adm.getByText('Pagos: fechas, alias e importes').click()
-  for (const [n, alias, imp] of [['Expensas', 'BARRIO.EJEMPLO.MP', '95.000'], ['Bidones de agua', 'BIDON.EJEMPLO.MP', '24.500'], ['Camión de agua', 'CAMION.EJEMPLO.MP', '80.000'], ['Cuota de la camioneta', '', '410000'], ['Cuota del auto', '', '350000']]) {
+  for (const [n, alias, imp] of [['Expensas', 'BARRIO.EJEMPLO.MP', '95.000'], ['Bidones de agua', 'BIDON.EJEMPLO.MP', '24.500'], ['Camión de agua', '', '80.000'], ['Cuota de la camioneta', '', '410000'], ['Cuota del auto', '', '350000']]) {
     const f = adm.locator('details', { has: adm.getByLabel('Qué pago') }); await f.getByLabel('Qué pago').selectOption({ label: n })
     if (alias) { await f.getByLabel('Alias o CBU').fill(alias); await f.getByLabel('Titular').fill('Titular Ejemplo') } await f.getByLabel('Importe habitual').fill(imp)
     await f.getByRole('button', { name: 'Guardar' }).click(); await toast(adm, 'Listo'); await adm.waitForTimeout(150)
@@ -87,7 +87,7 @@ try {
   assert.match(await ma.getByRole('link', { name: 'Pedir agua' }).getAttribute('href'), /^https:\/\/wa\.me\/5492610000000\?text=Hola/)
   await foto(ma, 'mama-hoy-miercoles', true)
   await b(ma, 'Ya lo envié').click(); await toast(ma, 'Listo'); await pa.reload(); await b(pa, 'Ya cargaron').click(); await toast(pa, 'Listo')
-  await ma.reload(); await b(ma, 'Pagué en efectivo').click(); await toast(ma, 'Listo'); assert.equal(await b(ma, 'Ya la aprobé').count(), 0, 'la camioneta aparece el 7'); await reloj('2027-01-07 09:00'); await ma.reload(); await ma.getByText(/La última fue de \$410\.000/).waitFor(); await foto(ma, 'mama-camioneta'); await b(ma, 'Ya la aprobé').click(); await b(ma, 'No me acuerdo').click(); await toast(ma, 'Listo'); await b(ma, 'Pagos').click(); await b(ma, 'Poner el importe').click(); await ma.getByLabel('Importe en pesos').fill('421300'); await ma.locator('dialog').getByRole('button', { name: 'Guardar' }).click(); await ma.getByText(/camioneta · \$421\.300/).first().waitFor(); await b(ma, 'Hoy').click()
+  await ma.reload(); await ma.getByText(/Pedile el alias a quien trajo el agua/).waitFor(); await b(ma, 'Abrir Mercado Pago').waitFor(); assert.equal(await ma.getByText('Falta cargar el alias').count(), 0);  assert.equal(await ma.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches && getComputedStyle(document.body).backgroundColor), 'rgb(244, 244, 244)', 'siempre clara'); await ma.locator('article', { hasText: 'Camión de agua' }).screenshot({ path: `${process.env.FOTOS ?? '.'}/mama-camion.png` }); await b(ma, 'Pagué en efectivo').click(); await toast(ma, 'Listo'); assert.equal(await b(ma, 'Ya la aprobé').count(), 0, 'la camioneta aparece el 7'); await reloj('2027-01-07 09:00'); await ma.reload(); await ma.getByText(/La última fue de \$410\.000/).waitFor(); await foto(ma, 'mama-camioneta'); await b(ma, 'Ya la aprobé').click(); await b(ma, 'No me acuerdo').click(); await toast(ma, 'Listo'); await b(ma, 'Pagos').click(); await b(ma, 'Poner el importe').click(); await ma.getByLabel('Importe en pesos').fill('421300'); await ma.locator('dialog').getByRole('button', { name: 'Guardar' }).click(); await ma.getByText(/camioneta · \$421\.300/).first().waitFor(); await b(ma, 'Hoy').click()
   for (const [t, n] of [['Agua', 'agua'], ['Pagos', 'pagos'], ['Compras', 'compras'], ['Estadísticas', 'estadisticas']]) { await b(ma, t).click(); await ma.waitForTimeout(300); await revisar(ma); await foto(ma, `mama-${n}`, true) }
   const [baja] = await Promise.all([ma.waitForEvent('download'), (async () => { await b(ma, 'Ver más').click(); await ma.getByText('Filtrar o descargar').click(); await b(ma, 'Descargar planilla (CSV)').click() })()]); assert.match(baja.suggestedFilename(), /\.csv$/)
   // Letra del celular al doble y modo oscuro
@@ -115,7 +115,7 @@ try {
 
   // Ticket: se lee una foto inventada, en el celular, y se confirma
   const hojaT = await pa.context().newPage(); await hojaT.setViewportSize({ width: 520, height: 520 })
-  await hojaT.setContent(`<pre style="font:20px 'DejaVu Sans Mono',monospace;margin:30px;color:#111">SUPERMERCADOS VEA\nFecha 11/01/2027\n\n2 x 1.200,00\nLECHE ENTERA 1L        2.400,00\nPAN LACTAL             1.850,50\nYERBA MATE 500G        3.100,00\n\nTOTAL                  7.350,50</pre>`); const ticket = await hojaT.screenshot(); await hojaT.close()
+  await hojaT.setContent(`<body style="background:#fff"><pre style="font:20px 'DejaVu Sans Mono',monospace;margin:30px;color:#111">SUPERMERCADOS VEA\nFecha 11/01/2027\n\n2 x 1.200,00\nLECHE ENTERA 1L        2.400,00\nPAN LACTAL             1.850,50\nYERBA MATE 500G        3.100,00\n\nTOTAL                  7.350,50</pre>`); const ticket = await hojaT.screenshot(); await hojaT.close()
   const pedidos = []; pa.on('request', q => pedidos.push(q.url()))
   await b(pa, 'Agregar el ticket de esa compra').click(); await pa.locator('dialog input[type=file]').setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: ticket })
   await pa.getByLabel('Total en pesos').and(pa.locator('[value="7350,5"]')).waitFor({ timeout: 20000 }); await foto(pa, 'papa-ticket')

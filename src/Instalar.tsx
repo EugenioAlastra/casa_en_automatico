@@ -30,7 +30,7 @@ export function Conexiones() {
 export function Falta() {
   const { e } = useCasa(); const a = e.admin!
   const sin = e.personas.filter(p => p.activo && !p.email).map(p => p.nombre), noEntro = e.personas.filter(p => p.activo && p.email && !p.entro).map(p => p.nombre), noAvisos = e.personas.filter(p => p.activo && p.entro && !p.dispositivos).map(p => p.nombre)
-  const alias = e.conceptos.filter(c => c.tipo === 'transferencia' && (!c.alias || !c.titular)).map(c => c.nombre), importes = e.conceptos.filter(c => c.mensual && c.tipo !== 'factura' && !c.importe).map(c => c.nombre), correos = e.conceptos.filter(c => c.tipo === 'factura' && !a.config[`correo_${c.id}`]).map(c => c.nombre)
+  const alias = e.conceptos.filter(c => c.tipo === 'transferencia' && c.id !== 'camion' && (!c.alias || !c.titular)).map(c => c.nombre), importes = e.conceptos.filter(c => c.mensual && c.tipo !== 'factura' && !c.importe).map(c => c.nombre), correos = e.conceptos.filter(c => c.tipo === 'factura' && !a.config[`correo_${c.id}`]).map(c => c.nombre)
   const l = (x: (string | undefined)[]) => x.join(', '), lat = (x: string) => a.latidos?.some(q => q.proceso === x)
   const xs = [sin.length && ['Personas y permisos', `Falta la cuenta de Google de ${l(sin)}`], noEntro.length && ['Preparar un celular', `Todavía no entró: ${l(noEntro)}`], noAvisos.length && ['Preparar un celular', `Sin avisos activados: ${l(noAvisos)}`],
     alias.length && ['Pagos: fechas, alias e importes', `Falta alias o titular: ${l(alias)}`], importes.length && ['Pagos: fechas, alias e importes', `Falta el importe: ${l(importes)}`], !a.config.telefono_aguatero && ['Camión de agua y Mercado Pago', 'Falta el teléfono del aguatero'],

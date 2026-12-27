@@ -79,7 +79,7 @@ export function TarjetaPago({ p }: { p: Pago }) {
     {!p.anotado && <Boton tipo="principal" onClick={() => hacer('voy_yo', { pago: p.id })}>Voy yo</Boton>}
     <Boton tipo={p.anotado ? 'principal' : ''} onClick={() => e.yo.ve_importes ? pagado() : hacer('pagado', { pago: p.id })}>Ya la pagué</Boton></article>
 
-  const transfiere = c.tipo === 'transferencia'
+  const transfiere = c.tipo === 'transferencia', aMano = c.id === 'camion' && !c.alias // cada camión pasa sus propios datos
   const pagina = !p.enlace && c.tipo === 'factura' && c.pagina, puede = p.enlace || pagina || (transfiere && p.importe != null && c.alias)
   return <article className="tarjeta" id={id}>
     {titulo}{pagina && p.importe == null ? <p>El importe se ve al entrar a pagar.</p> : importe}
@@ -94,9 +94,11 @@ export function TarjetaPago({ p }: { p: Pago }) {
     {!salio && <>
       {puede && <><Boton tipo="principal" onClick={pagar}>Pagar</Boton>
         <p className="ayuda">{pagina ? `Se abre la página de pago. ${c.cliente ? 'Si te pide el número, pegalo: ya queda copiado. ' : ''}Revisá el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
-      {!puede && transfiere && !c.alias && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
+      {aMano && <><p>Pedile el alias a quien trajo el agua y transferí desde Mercado Pago. Revisá el nombre antes de confirmar.</p>
+        <Boton tipo="principal" onClick={() => { toque('pagar'); void hacer('abrio_pago', { pago: p.id }); marcarSalida(true); window.open(e.url_mercado_pago, '_blank', 'noopener') }}>Abrir Mercado Pago</Boton></>}
+      {!puede && transfiere && !c.alias && !aMano && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
       {!puede && !transfiere && <p className="ayuda">Se paga con el botón que llega en el correo.</p>}
-      <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>{otra ? `Ya pagué la de ${mesTxt(p.vence)}` : 'Ya lo pagué'}</Boton>
+      <Boton tipo={puede || aMano ? '' : 'principal'} onClick={() => pagado()}>{otra ? `Ya pagué la de ${mesTxt(p.vence)}` : 'Ya lo pagué'}</Boton>
       {otra && <Boton onClick={lasDos}>Ya pagué las dos</Boton>}
       {c.permite_efectivo && <Boton onClick={() => pagado('efectivo')}>Pagué en efectivo</Boton>}
     </>}
