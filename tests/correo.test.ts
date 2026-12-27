@@ -52,10 +52,16 @@ test('sensor: avisa, no duplica y al recuperarse crea el pago solo si se había 
   const k = (await c.uno(`select valor from privado.ajustes where clave='clave_sensor'`)).valor
   const s = async (e: string, clave = k) => (await c.uno(`select sensor_cisterna($1,$2) r`, [clave, e])).r
   await expect(s('baja', 'mala')).rejects.toThrow('Clave incorrecta')
-  expect((await s('baja')).ok).toBe(true); expect((await s('baja')).ok).toBe(false)
-  expect((await c.avisos(`entidad='pedido'`)).map(a => `${a.cuando} ${a.nombre}`)).toEqual(['2027-01-04 03:00 Mamá', '2027-01-04 06:00 Administrador'])
+  const hora = async (h: string) => { await c.reloj(`2027-01-04 ${h}`); await c.db.exec('select privado.confirmar_cisterna()') }, abiertos = async () => (await c.fila(`select 1 from pedidos_agua`)).length
+  // Falsa alarma: vuelve a normal antes de los 10 minutos.
+  await c.reloj('2027-01-04 02:00'); expect((await s('baja')).ok).toBe(true); await hora('02:03'); await s('normal'); await hora('02:30'); expect(await abiertos()).toBe(0); expect(await c.avisos(`a.tipo='cisterna'`)).toEqual([])
+  // Llegaron al revés: le pregunta solo al administrador.
+  await s('normal'); await s('baja'); await hora('02:50'); expect(await abiertos()).toBe(0); expect((await c.avisos(`a.tipo='cisterna'`)).map(a => `${a.nombre} ${a.titulo}`)).toEqual(['Administrador ¿Falta agua en la cisterna?'])
+  await c.reloj('2027-01-04 03:00'); expect((await s('baja')).ok).toBe(true); expect((await s('baja')).ok).toBe(false)
+  await hora('03:09'); expect(await abiertos()).toBe(0); await hora('03:10'); await hora('03:11'); expect(await abiertos()).toBe(1)
+  expect((await c.avisos(`entidad='pedido'`)).map(a => `${a.cuando} ${a.nombre}`)).toEqual(['2027-01-04 03:10 Mamá', '2027-01-04 06:00 Administrador'])
   await s('recuperada'); expect(await c.fila(`select 1 from pagos where concepto_id='camion'`)).toEqual([]); expect((await c.avisos(`clave like '%recupero'`)).length).toBe(1)
-  await c.hacer('mama', 'agua_pedida'); await s('recuperada'); await s('recuperada')
+  await c.hacer('mama', 'agua_pedida'); await s('normal'); expect(await c.fila(`select 1 from pagos where concepto_id='camion'`)).toEqual([]); await s('recuperada'); await s('recuperada')
   expect((await c.fila(`select 1 from pagos where concepto_id='camion'`)).length).toBe(1)
   expect((await s('baja')).mensaje).toBe('Recién se cargó')
 })

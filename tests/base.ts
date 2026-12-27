@@ -18,7 +18,7 @@ export async function casa(ahora: string) {
   const db = new PGlite(copia ? { loadDataDir: copia } : {})
   if (!copia) {
     await db.exec(PREPARAR)
-    for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia', '20261228000100_compras', '20261228000200_correo_y_sensor', '20261228000300_panel', '20261228000500_pagos_configurables', '20261228000600_estadisticas', '20261228000700_pagar_con_numero', '20261228000800_dos_facturas', '20261228000900_comprobantes', '20261228001000_importe_variable', '20261228001100_transferencia_variable', '20261228001200_copiar_mensaje'])
+    for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia', '20261228000100_compras', '20261228000200_correo_y_sensor', '20261228000300_panel', '20261228000500_pagos_configurables', '20261228000600_estadisticas', '20261228000700_pagar_con_numero', '20261228000800_dos_facturas', '20261228000900_comprobantes', '20261228001000_importe_variable', '20261228001100_transferencia_variable', '20261228001200_copiar_mensaje', '20261228001300_sensor_espera'])
       await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
     for (const q of Object.keys(NOMBRES)) {
       const r = await db.query<{ id: string }>(`insert into auth.users(email, email_confirmed_at) values ($1, now()) returning id`, [`${q}@ejemplo.com`])
