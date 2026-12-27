@@ -45,6 +45,11 @@ test('si vence domingo, los avisos se adelantan y dicen la fecha real', async ()
   expect(a.map(x => x.cuando)).toEqual(['2027-02-02 10:00', '2027-02-04 10:00', '2027-02-05 09:00', '2027-02-05 18:00'])
   expect(a.at(-1).cuerpo).toContain('Vence el domingo 7')
   expect(a.at(-1).cuerpo).toContain('entrar a Supervielle')
+  expect(a.at(-1).acciones.map((x: any) => x.id)).toEqual(['pagado'])
+  const g = await c.avisos(`entidad_id='${(await c.pago('expensas:2027-01')).id}'`)
+  expect(g.every(x => x.acciones[0].id !== 'recordar_manana')).toBe(true)
+  const l = (await c.avisos(`entidad_id='${(await c.pago('luz:2027-01')).id}' and p.nombre='Mamá'`)) // domingo 10
+  expect(l.map(x => x.acciones[1].id)).toEqual(['recordar_manana', 'pagado', 'pagado', 'pagado'])
 })
 test('bidones vence el 15 y avisa sin esperar la boleta', async () => {
   const c = await casa('2027-01-04 09:00')
