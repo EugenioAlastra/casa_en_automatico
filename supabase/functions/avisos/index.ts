@@ -51,6 +51,18 @@ async function feriados() {
   return r
 }
 
+// Inflación oficial (INDEC, publicada por ArgentinaDatos) y temperatura de la zona (Open-Meteo). No se manda ningún dato de la familia.
+async function fuentes() {
+  const errores: string[] = []
+  const traer = async (que: string, u: string) => {
+    try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`respondió ${r.status}`); return await r.json() } catch (x) { errores.push(`${que}: ${(x as Error).message}`); return null }
+  }
+  const dia = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+  const [ipc, clima] = await Promise.all([traer('Inflación', 'https://api.argentinadatos.com/v1/finanzas/indices/inflacion'),
+    traer('Clima', `https://archive-api.open-meteo.com/v1/archive?latitude=-32.9&longitude=-68.8&start_date=${dia(480)}&end_date=${dia(2)}&daily=temperature_2m_mean&timezone=America%2FArgentina%2FMendoza`)])
+  return await rpc('tareas_fuentes', { p_ipc: ipc, p_clima: clima?.daily ?? null, p_error: errores.join('; ') || null })
+}
+
 Deno.serve(async req => {
   try {
     let aj = await rpc('tareas_ajustes') as Record<string, string>
@@ -61,7 +73,7 @@ Deno.serve(async req => {
       aj = await rpc('tareas_ajustes') as Record<string, string>
     }
     const { tarea } = await req.json()
-    return Response.json(tarea === 'feriados' ? await feriados() : tarea === 'iniciar' ? { ok: true } : await enviar(aj))
+    return Response.json(tarea === 'feriados' ? await feriados() : tarea === 'fuentes' ? await fuentes() : tarea === 'iniciar' ? { ok: true } : await enviar(aj))
   } catch (x) {
     console.error(x)
     return Response.json({ error: (x as Error).message }, { status: 500 })

@@ -28,3 +28,7 @@ export function csv(filas: Record<string, unknown>[]) {
   const k = Object.keys(filas[0])
   return '\ufeff' + [k, ...filas.map(f => k.map(x => f[x]))].map(f => f.map(c).join(';')).join('\r\n')
 }
+export function bajarCsv(nombre: string, filas: Record<string, unknown>[]) {
+  const url = URL.createObjectURL(new Blob([csv(filas)], { type: 'text/csv' }))
+  Object.assign(document.createElement('a'), { href: url, download: `${nombre}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000)
+}

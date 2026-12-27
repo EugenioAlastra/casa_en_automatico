@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const { chromium, devices } = createRequire('/')('playwright')
 const fotos = process.env.FOTOS ?? 'test-results'; mkdirSync(fotos, { recursive: true })
 const env = { ...process.env, VITE_SUPABASE_URL: 'http://localhost:54321', VITE_SUPABASE_KEY: 'local' }
-execSync('npx vite build --outDir node_modules/.recorrido --emptyOutDir', { env, stdio: 'pipe' })
+execSync('node scripts/ocr.mjs && npx vite build --outDir node_modules/.recorrido --emptyOutDir', { env, stdio: 'pipe' })
 const hijos = [spawn('node', ['scripts/servidor-local.mjs'], { stdio: 'inherit' }), spawn('node', ['node_modules/vite/bin/vite.js', 'preview', '--outDir', 'node_modules/.recorrido', '--port', '4173', '--strictPort'], { stdio: 'ignore' })]
 const B = 'http://localhost:54321', W = 'http://localhost:4173'
 const sql = async s => { const r = await fetch(B + '/sql', { method: 'POST', body: s }); const j = await r.json(); assert(r.ok, j.message); return j }
@@ -22,7 +22,7 @@ try {
     const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 86400
     const s = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: us[q], exp, role: 'authenticated' })}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 86400, expires_at: exp, user: { id: us[q], email: q + '@ejemplo.com' } }
     await ctx.addInitScript(([s, g]) => { if (!localStorage.getItem('sb-localhost-auth-token')) { localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)); if (g) localStorage.setItem('guia', g) } }, [s, guia])
-    const p = await ctx.newPage(); p.on('pageerror', e => errores.push(`${q}: ${e.message}`))
+    const p = await ctx.newPage(); p.on('pageerror', e => errores.push(`${q}: ${e.message}`)); p.on('console', m => m.type() === 'error' && /ocr|tesser|Error:/i.test(m.text()) && console.log(q, m.text().slice(0, 300)))
     await p.goto(W); await p.getByRole('heading', { name: 'Hoy', exact: true }).waitFor()
     return p
   }
@@ -105,6 +105,35 @@ try {
   await b(pa, 'Completar la semana').click(); await toast(pa, 'menú está armado'); await pa.getByText('Lentejas').first().waitFor(); await revisar(pa); await foto(pa, 'papa-menu', true)
   await adm.reload(); await b(adm, 'Configurar').click(); await adm.getByText('Conectar Gmail y el sensor').click(); await b(adm, 'Copiar el texto para Gmail').click(); await toast(adm, 'Copiado')
   const gs = await adm.evaluate(() => navigator.clipboard.readText()); assert.match(gs, /var CLAVE = '[0-9a-f]{64}'/); assert.doesNotMatch(gs, /'__/); await foto(adm, 'admin-conexiones')
+
+  // Comprar por internet: el supermercado se simula; se comprueba el enlace
+  await pa.route('**/functions/v1/super', x => x.fulfill({ json: { Huevos: [{ sku: '11', nombre: 'Huevos blancos 30 u', precio: 7000 }, { sku: '12', nombre: 'Huevos color 12 u', precio: 3500 }], Pan: [] }, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } }))
+  await b(pa, 'Comprar por internet').click(); await pa.locator('dialog').getByLabel(/^Huevos/).selectOption('11'); await pa.waitForTimeout(400)
+  assert.equal(await pa.getByRole('link', { name: 'Armar el carrito' }).getAttribute('href'), 'https://www.carrefour.com.ar/checkout/cart/add?sc=1&sku=11&qty=1&seller=1'); await foto(pa, 'papa-super'); await b(pa, 'Volver').click()
+  assert.equal((await sql(`select super_sku from productos where clave='huevo'`))[0].super_sku, '11')
+
+  // Ticket: se lee una foto inventada, en el celular, y se confirma
+  const hojaT = await pa.context().newPage(); await hojaT.setViewportSize({ width: 520, height: 520 })
+  await hojaT.setContent(`<pre style="font:20px 'DejaVu Sans Mono',monospace;margin:30px;color:#111">SUPERMERCADOS VEA\nFecha 11/01/2027\n\n2 x 1.200,00\nLECHE ENTERA 1L        2.400,00\nPAN LACTAL             1.850,50\nYERBA MATE 500G        3.100,00\n\nTOTAL                  7.350,50</pre>`); const ticket = await hojaT.screenshot(); await hojaT.close()
+  const pedidos = []; pa.on('request', q => pedidos.push(q.url()))
+  await b(pa, 'Agregar el ticket de esa compra').click(); await pa.locator('dialog input[type=file]').setInputFiles({ name: 't.png', mimeType: 'image/png', buffer: ticket })
+  await pa.getByLabel('Total en pesos').and(pa.locator('[value="7350,5"]')).waitFor({ timeout: 20000 }); await foto(pa, 'papa-ticket')
+  assert.equal(await pa.getByLabel('Negocio').inputValue(), 'Vea'); assert.deepEqual(await pa.getByLabel(/^Producto: /).evaluateAll(x => x.map(i => i.value)), ['Leche entera 1l', 'Pan lactal', 'Yerba mate 500g'])
+  assert.deepEqual(pedidos.filter(u => !u.startsWith('http://localhost') && !u.startsWith('blob:') && !u.startsWith('data:')), [], 'la foto no sale del celular')
+  await pa.locator('dialog').getByRole('button', { name: 'Guardar', exact: true }).click(); await toast(pa, 'Listo'); assert.equal((await sql('select count(*)::int n from compra_precios'))[0].n, 3)
+
+  // Panel: vacío, y con un año de datos inventados
+  await b(pa, 'Estadísticas').click(); await pa.getByText('Lo más importante').waitFor(); await foto(pa, 'papa-panel-inicio', true)
+  await sql(`insert into pagos(clave,concepto_id,periodo,vence,importe,importe_confirmado,estado,pagado_en,pagado_por,consumo,consumo_unidad,creado_en)
+    select c||':'||to_char(m,'YYYY-MM'), c, m::date, m::date+9, round((base*(1+i*suba))::numeric), true, 'pagado', m+interval '8 days 12 hours', (select id from personas where nombre='Mamá'), case when c='luz' then 200+20*(i%3) end, case when c='luz' then 'kWh' end, now()
+    from generate_series(0,12) i, lateral (select '2025-12-01'::timestamp + i*interval '1 month' m) f, (values ('luz',20000,.05),('expensas',60000,.03),('auto',300000,0)) v(c,base,suba) on conflict do nothing;
+    insert into ipc select ('2025-12-01'::date + i*interval '1 month')::date, 2 from generate_series(0,12) i; insert into gastos(fecha,nombre,categoria,importe) values ('2026-12-20','Plomero','otros',45000)`)
+  await pa.reload(); await b(pa, 'Estadísticas').click(); await pa.getByLabel('Mes').selectOption('2026-12'); await pa.getByText(/que en noviembre/).first().waitFor()
+  await pa.locator('#aumentos summary').filter({ hasText: 'Luz' }).click(); await pa.getByText(/La tarifa subió .* y usaron/).waitFor(); for (const x of ['En qué se gasta', 'Lo que viene', 'Compras y precios', 'Cómo funciona la casa']) await pa.locator('summary', { hasText: x }).click()
+  await revisar(pa); await foto(pa, 'papa-panel', true); await pa.getByRole('button', { name: /en diciembre$/ }).click(); await pa.locator('dialog').getByText('Plomero · $45.000').waitFor(); await b(pa, 'Volver').click()
+  await b(pa, 'Agregar gasto').click(); await pa.getByLabel('En qué').fill('Ferretería'); await pa.getByLabel('Cuánto').fill('12.500'); await b(pa, 'Guardar').click(); await toast(pa, 'Listo')
+  await he.reload(); await b(he, 'Estadísticas').click(); await he.getByText('Más estadísticas').waitFor(); assert.equal(await he.getByText('Lo más importante').count(), 0); assert.doesNotMatch(await he.locator('main').innerText(), /300\.000|45\.000/); await foto(he, 'hermana-panel', true)
+  await adm.reload(); await b(adm, 'Configurar').click(); await adm.getByText(/Falta configurar/).waitFor(); await foto(adm, 'admin-falta'); await adm.getByText(/Falta de qué correo/).click(); await adm.getByLabel(/Correo que manda la factura de luz/).waitFor()
 
   // Notificación: se muestra, y el botón registra sin abrir la app
   const pagoLuz = (await sql(`select id from pagos where clave='luz:2027-01'`))[0].id

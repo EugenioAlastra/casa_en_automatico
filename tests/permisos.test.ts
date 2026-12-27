@@ -3,7 +3,7 @@ import { casa } from './base'
 
 test('nadie lee ni escribe las tablas directo', async () => {
   const c = await casa('2027-01-04 10:00')
-  for (const t of ['personas','conceptos','pagos','historial','avisos','suscripciones','config','precios_historial','tandas_bidones','pedidos_agua','toques','latidos','feriados','productos','compras','compra_items','comidas','menu'])
+  for (const t of ['personas','conceptos','pagos','historial','avisos','suscripciones','config','precios_historial','tandas_bidones','pedidos_agua','toques','latidos','feriados','productos','compras','compra_items','comidas','menu','gastos','compra_precios','presupuestos'])
     for (const q of ['mama', 'admin', null] as const) await expect(c.como(q, `select * from ${t}`), t).rejects.toThrow(/permission denied/)
   await expect(c.como('mama', `select * from privado.ajustes`)).rejects.toThrow(/permission denied/)
   await expect(c.como('mama', `select tareas_ajustes()`)).rejects.toThrow(/permission denied/)

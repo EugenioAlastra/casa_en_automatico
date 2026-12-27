@@ -9,7 +9,6 @@ import { cuandoVence, diaTxt, diasEntre, diaDe, mesTxt, momentoTxt, pesos } from
 const pendientes = (ps: Pago[]) => ps.filter(p => p.estado === 'pendiente')
 const suma = (ps: Pago[]) => ps.reduce((t, p) => t + Number(p.importe ?? 0), 0)
 const pagadosEn = (ps: Pago[], mes: string) => ps.filter(p => p.estado === 'pagado' && diaDe(p.pagado_en!).startsWith(mes))
-const mesAnterior = (hoy: string) => new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 2, 1)).toISOString().slice(0, 7)
 
 export function Hoy({ extra }: { extra: React.ReactNode }) {
   const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido, tanda, vispera } = useAgua()
@@ -82,20 +81,3 @@ export function Pagos() {
   </>
 }
 
-const CATEGORIAS: Record<string, string> = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', comida: 'Comida y compras' }
-export function Estadisticas({ filtro }: { filtro: string }) {
-  const { e, concepto } = useCasa()
-  const mes = pagadosEn(e.pagos, e.hoy.slice(0, 7)), antes = pagadosEn(e.pagos, mesAnterior(e.hoy))
-  const comida = (m: string) => e.compras.compras.filter(c => diaDe(c.en).startsWith(m)).reduce((t, c) => t + Number(c.total ?? 0), 0)
-  const total = suma(mes) + comida(e.hoy.slice(0, 7)), totalAntes = suma(antes) + comida(mesAnterior(e.hoy))
-  const cat = Object.keys(CATEGORIAS).map(k => [k, k === 'comida' ? comida(e.hoy.slice(0, 7)) : suma(mes.filter(p => concepto(p.concepto_id).categoria === k))] as const).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])
-  const v = totalAntes ? Math.round((total / totalAntes - 1) * 100) : null
-  return <>
-    {e.yo.ve_importes && <><h2 className="seccion">Gasto de {mesTxt(e.hoy)}</h2>
-      <div className="datos"><div><strong>{pesos(total)}</strong><span>{v == null || !Number.isFinite(v) ? 'La comparación aparece cuando haya un mes anterior cargado' : `${Math.abs(v)} % ${v < 0 ? 'menos' : 'más'} que en todo ${mesTxt(mesAnterior(e.hoy) + '-01')}`}</span></div></div>
-      <ul className="barras">{cat.map(([k, n]) => <li key={k}><span>{CATEGORIAS[k]}</span><span>{pesos(n)}</span><i style={{ width: `${n / cat[0][1] * 100}%` }} /></li>)}</ul>
-      {!cat.length && <p className="ayuda">Todavía no hay gastos este mes.</p>}
-      <p className="ayuda">El panel completo llega en la etapa 4. Los datos ya se están guardando.</p></>}
-    <Historial completo tema={filtro} key={filtro} />
-  </>
-}

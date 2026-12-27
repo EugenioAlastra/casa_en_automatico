@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supa, type Registro } from './api'
 import { Boton, useCasa } from './casa'
-import { csv, momentoTxt, pesos } from './util'
+import { bajarCsv, momentoTxt, pesos } from './util'
 
 type Filtro = { persona: string; tema: string; desde: string; hasta: string }
 const pedir = async (f: Filtro, antes: number | null, limite: number) => {
@@ -22,8 +22,7 @@ export function Historial({ tema = '', completo = false }: { tema?: string; comp
   const bajar = async () => {
     try {
       const r = await pedir(f, null, 5000)
-      const url = URL.createObjectURL(new Blob([csv(r.map(x => ({ Fecha: momentoTxt(x.en), 'Fecha ISO': x.en, Quién: x.persona, Qué: x.texto, Tema: x.tema, Importe: x.importe ?? '', Medio: x.medio ?? '' })))], { type: 'text/csv' }))
-      Object.assign(document.createElement('a'), { href: url, download: `historial-${e.hoy}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000)
+      bajarCsv(`historial-${e.hoy}`, r.map(x => ({ Fecha: momentoTxt(x.en), 'Fecha ISO': x.en, Quién: x.persona, Qué: x.texto, Tema: x.tema, Importe: x.importe ?? '', Medio: x.medio ?? '' })))
     } catch { avisar('No hay internet. Probá de nuevo más tarde') }
   }
   const campo = (k: keyof Filtro) => ({ value: f[k], onChange: (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value }) })

@@ -1,6 +1,6 @@
 # Casa en Automático
 
-App familiar (PWA) para los pagos y el agua de la casa: recuerda, prepara cada acción en un toque y registra quién hizo qué. **Nunca paga ni transfiere sola.**
+App familiar (PWA) para los pagos, el agua, las compras y los gastos de la casa: recuerda, prepara cada acción en un toque y registra quién hizo qué. **Nunca paga ni transfiere sola.**
 
 ## Cómo está armada
 
@@ -8,7 +8,11 @@ App familiar (PWA) para los pagos y el agua de la casa: recuerda, prepara cada a
 |---|---|
 | App (React, TypeScript, Vite) | `src/` |
 | Reglas, permisos e historial (Supabase) | `supabase/migrations/` |
-| Envío de notificaciones y control de feriados | `supabase/functions/avisos/` |
+| Notificaciones, feriados, inflación (INDEC) y clima | `supabase/functions/avisos/` |
+| Aviso del sensor de la cisterna | `supabase/functions/sensor/` |
+| Búsqueda en el catálogo público de Carrefour | `supabase/functions/super/` |
+| Lectura de facturas por correo (Google Apps Script) | `gmail/correo.gs` |
+| Lectura de tickets, dentro del celular (Tesseract) | `src/ticket.ts`, `scripts/ocr.mjs` |
 | Tests de las reglas, sobre Postgres en memoria | `tests/` |
 
 - Las tablas no se leen ni se escriben directo: todo pasa por funciones que verifican quién es la persona.
@@ -30,7 +34,7 @@ Variables para compilar: ver `.env.example`. La clave que usa la app es la publi
 ## Instalar desde cero
 
 1. Aplicar las migraciones en orden sobre un proyecto nuevo de Supabase.
-2. Publicar la función `avisos` sin verificación de JWT (valida su propia clave interna).
+2. Publicar las funciones `avisos`, `sensor` y `super` sin verificación de JWT (cada una valida su clave o la sesión).
 3. Guardar la dirección de la función: `insert into privado.ajustes values ('url_funcion', 'https://PROYECTO.supabase.co/functions/v1/avisos')`.
 4. Generar las claves de notificaciones: `select privado.pedir_tarea('iniciar')`.
 5. Cargar el correo del administrador: `update personas set email = '…' where es_admin`.

@@ -13,17 +13,17 @@ export type Pago = { id: string; concepto_id: string; periodo: string; vence: st
 export type Pedido = { id: string; estado: 'baja' | 'pedida' | 'cargada'; baja_en: string; baja_por: string; pedida_en?: string; pedida_por?: string; cargada_en?: string; cargada_por?: string }
 export type Tanda = { id: string; estado: 'acabo' | 'afuera' | 'cambiados'; fecha_prevista: string; acabo_en?: string; acabo_por?: string; afuera_en?: string; afuera_por?: string; cambiados_en?: string; cambiados_por?: string }
 export type Registro = { id: number; en: string; persona_id: string | null; persona: string; accion: string; tema: string; texto: string; importe: number | null; medio: string | null; deshacible: boolean }
-export type Item = { id: string; producto: string; nombre: string; rubro: string; cantidad: string | null; motivo: string | null; por: string | null; no_habia: boolean }
+export type Item = { id: string; producto: string; nombre: string; rubro: string; cantidad: string | null; motivo: string | null; por: string | null; no_habia: boolean; sku: string | null }
 export type Sugerencia = { producto: string; nombre: string; rubro: string; cantidad: string | null; origen: string; motivo: string }
 export type EstadoCompras = { items: Item[]; sugerencias: Sugerencia[]; frecuentes: string[]; aprendiendo: boolean; semana: string; turno: string | null; hecha: boolean
-  compras: { id: string; en: string; persona_id: string; total: number | null; negocio: string | null; productos: number }[]; negocios: string[]
+  compras: { id: string; en: string; persona_id: string; total: number | null; negocio: string | null; productos: number; con_precios: boolean }[]; negocios: string[]
   comidas: { id: string; nombre: string; ingredientes: { nombre: string; cantidad: string | null }[] }[]; menu: Record<string, string> }
 export type Estado = {
   compras: EstadoCompras; tope_aumento: number
   yo: Persona; hoy: string; ahora: string; personas: Persona[]; conceptos: Concepto[]; pagos: Pago[]; pedidos: Pedido[]; tandas: Tanda[]
   proximo_reparto: string; reparto_salteado: boolean; es_responsable_cisterna: boolean; responsable_cisterna: string; enlace_aguatero: string | null
   url_mercado_pago: string; vapid: string | null; mis_dispositivos: number
-  admin: null | { config: Record<string, string>; latidos: { proceso: string; ultimo: string; ok: boolean; detalle: string | null }[] | null; toques: Record<string, number> | null
+  admin: null | { uso?: { mb: number; avisos: number }; config: Record<string, string>; latidos: { proceso: string; ultimo: string; ok: boolean; detalle: string | null }[] | null; toques: Record<string, number> | null
     avisos: { id: string; titulo: string; cuerpo: string; para: string; momento: string; estado: string; abierto_en: string | null; respondido_en: string | null; error: string | null }[]
     feriados: { fecha: string; nombre: string; tipo: string }[] | null }
 }

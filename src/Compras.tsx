@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { leer, type Item, type Sugerencia } from './api'
 import { Boton, useCasa } from './casa'
 import { Historial } from './Historial'
+import { CompraOnline } from './Super'
+import { LeerTicket, preciosDe, Revisar, TicketDe, type Leido } from './Ticket'
 import { leerProductos, TODOS_LOS_RUBROS, type Nuevo } from './productos'
 import { diaDe, diasEntre, diaTxt, leerImporte, momentoTxt, pesos } from './util'
 
@@ -31,16 +33,16 @@ export function AgregarProductos({ alTerminar }: { alTerminar?: () => void }) {
 
 function CompraHecha() {
   const { e, hacer, hoja, avisar } = useCasa(); const c = e.compras
-  const [no, setNo] = useState<string[]>([]); const [total, setTotal] = useState(''); const [negocio, setNegocio] = useState('')
+  const [no, setNo] = useState<string[]>([]); const [total, setTotal] = useState(''); const [negocio, setNegocio] = useState(''); const [l, setL] = useState<Leido | null>(null)
   const listo = () => {
     const n = total ? leerImporte(total) : null
     if (total && !n) { avisar('No entendí el total. Escribilo así: 32500'); return }
-    hoja(null); return hacer('compra_hecha', { faltaron: no, total: n, negocio })
+    hoja(null); return hacer('compra_hecha', { faltaron: no, total: n, negocio, precios: l ? preciosDe(l) : undefined })
   }
   return <><h2>¿Compraron todo?</h2>
     <Boton tipo="principal" onClick={listo}>{no.length ? 'Listo, menos lo marcado' : 'Sí, listo'}</Boton>
     {c.items.length > 0 && <details><summary>Algo no había</summary>{c.items.map(i => <label className="si" key={i.id}><input type="checkbox" checked={no.includes(i.id)} onChange={() => setNo(no.includes(i.id) ? no.filter(x => x !== i.id) : [...no, i.id])} /> {i.nombre}</label>)}</details>}
-    <details><summary>Anotar cuánto fue (opcional)</summary><label>Total en pesos<input inputMode="decimal" value={total} onChange={ev => setTotal(ev.target.value)} /></label>
+    <details><summary>Anotar cuánto fue (opcional)</summary><LeerTicket comprados={c.items.map(i => i.nombre)} alLeer={x => { setL(x); if (x.total) setTotal(x.total); if (x.negocio) setNegocio(x.negocio) }} />{l && <Revisar l={l} cambiar={setL} />}<label>Total en pesos<input inputMode="decimal" value={total} onChange={ev => setTotal(ev.target.value)} /></label>
       <label>Negocio<input value={negocio} list="negocios" onChange={ev => setNegocio(ev.target.value)} /></label><datalist id="negocios">{c.negocios.map(n => <option key={n} value={n} />)}</datalist></details>
     <Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>
 }
@@ -96,12 +98,14 @@ export function Compras() {
       {rubros.map(r => <section key={r}><h3>{r}</h3><ul className="lista">{c.items.filter(i => i.rubro === r).map(i => <li key={i.id}><button className="item" onClick={() => hoja(<DetalleItem i={i} />)}>
         <span>{i.nombre}{i.cantidad && ` · ${i.cantidad}`}</span><small>{i.no_habia ? 'No había la última vez' : i.motivo ?? `Lo agregó ${nombre(i.por)}`}</small></button></li>)}</ul></section>)}
       {c.items.length > 0 && <Boton tipo="principal" onClick={() => hoja(<CompraHecha />)}>Compra hecha</Boton>}
-      {c.items.length > 0 && !c.turno && <Boton onClick={() => hacer('compro_yo')}>Compro yo</Boton>}</article>
+      {c.items.length > 0 && !c.turno && <Boton onClick={() => hacer('compro_yo')}>Compro yo</Boton>}
+      {c.items.length > 0 && <Boton onClick={() => hoja(<CompraOnline items={c.items} />)}>Comprar por internet</Boton>}</article>
     <Menu />
     <h2 className="seccion">Resumen</h2>
     <div className="datos"><div><strong>{mes.length}</strong><span>{mes.length === 1 ? 'compra' : 'compras'} este mes</span></div>
       <div><strong>{gasto ? pesos(gasto) : '–'}</strong><span>{gasto ? 'anotado este mes' : 'Sin importes anotados este mes'}</span></div></div>
     {c.compras[0] && <p className="ayuda">La última la hizo {nombre(c.compras[0].persona_id)}, {momentoTxt(c.compras[0].en)}.</p>}
+    {c.compras[0] && !c.compras[0].con_precios && diasEntre(diaDe(c.compras[0].en), e.hoy) < 15 && <Boton onClick={() => hoja(<TicketDe compra={c.compras[0].id} total={c.compras[0].total} negocio={c.compras[0].negocio} />)}>Agregar el ticket de esa compra</Boton>}
     {c.aprendiendo && <p className="ayuda">La lista está aprendiendo. Cuando algo se compre tres veces, empieza a sugerirlo sola.</p>}
     <Boton onClick={() => ir('estadisticas', 'compras')}>Ver más</Boton>
     <Historial tema="compras" />

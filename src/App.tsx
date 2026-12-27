@@ -4,7 +4,8 @@ import { activarAvisos, esIphone, guardar, hacer as mandar, instalada, leer, pue
 import { Boton, Contexto, Hoja, type Casa } from './casa'
 import { Config } from './Config'
 import { Compras } from './Compras'
-import { Agua, Estadisticas, Hoy, Pagos } from './Pestanias'
+import { Estadisticas } from './Estadisticas'
+import { Agua, Hoy, Pagos } from './Pestanias'
 
 const MENU: [string, string, ReactNode][] = [
   ['hoy', 'Hoy', <path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" />],
@@ -72,7 +73,7 @@ export function App() {
   useEffect(() => {
     if (!ver || !e) return
     const lista = ver.startsWith('compras')
-    setPes(lista ? 'compras' : 'hoy')
+    setPes(lista ? 'compras' : ver.startsWith('resumen') ? 'estadisticas' : 'hoy')
     const t = setTimeout(() => {
       const x = document.getElementById(lista ? 'lista' : ver)
       if (x) { x.scrollIntoView({ block: 'center' }); x.classList.add('marcada'); setTimeout(() => x.classList.remove('marcada'), 2500) }
@@ -85,10 +86,10 @@ export function App() {
   const casa = useMemo<Casa | null>(() => e && ({
     e, avisar, hoja: setHoja,
     hacer: async (accion, datos) => {
-      const mudo = accion === 'abrio_pago'
+      const mudo = ['abrio_pago', 'elegir_super'].includes(accion)
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
-      if (!mudo) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'guardar_comida', 'cambiar_rubro'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
+      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
       if (!r.enCola) await refrescar()
       return r
     },
@@ -97,7 +98,7 @@ export function App() {
     concepto: id => e.conceptos.find(c => c.id === id) ?? { id, nombre: id, tipo: 'transferencia', categoria: 'otros', orden: 99, responsable: '' },
   }), [e, avisar, refrescar])
 
-  const salir = async () => { await supa.auth.signOut(); localStorage.removeItem('estado'); localStorage.removeItem('cola'); setE(null); setAfuera(false) }
+  const salir = async () => { await supa.auth.signOut(); for (const k of ['estado', 'panel', 'cola']) localStorage.removeItem(k); setE(null); setAfuera(false) }
   if (sesion === undefined) return <Marco><p>Abriendo…</p></Marco>
   if (!sesion) return <Marco><p>Entrá una sola vez y queda abierta.</p>
     <Boton tipo="principal" onClick={async () => { const { error } = await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin, queryParams: { prompt: 'select_account' } } }); if (error) avisar('No se pudo abrir Google. Probá de nuevo') }}>Entrar con Google</Boton>
