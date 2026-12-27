@@ -20,12 +20,18 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
     if (c.tipo === 'debito' && p.saldo_ok_en) return p.vence < e.hoy
     return !p.avisa_desde || p.avisa_desde <= e.hoy
   })
-  const ajenos = e.yo.es_admin ? pendientes(e.pagos).filter(p => !mios.includes(p) && !debePagar(e, p) && !esperaFactura(p) && (!p.avisa_desde || p.avisa_desde <= e.hoy) && diasEntre(e.hoy, p.vence) <= (concepto(p.concepto_id).dias_admin ?? 1)) : []
+  // Quien administra ve toda la casa: lo suyo primero, y abajo lo que le toca a cada uno.
+  const casa = e.yo.es_admin ? pendientes(e.pagos).filter(p => !mios.includes(p)) : []
+  const ajenos = casa.filter(p => !esperaFactura(p) && (!p.avisa_desde || p.avisa_desde <= e.hoy)), luego = casa.filter(p => !ajenos.includes(p) && diasEntre(e.hoy, p.vence) <= 31)
+  const filaCasa = (p: Pago) => { const c = concepto(p.concepto_id), quien = p.anotado ?? (c.id === 'patentes' ? null : c.responsable)
+    return <li key={p.id}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}</span>
+      <small><span className={diasEntre(e.hoy, p.vence) <= 0 && !p.vence_estimado ? 'urgente' : ''}>{esperaFactura(p) ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</span>{quien && ` · ${quien === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(quien)}`}`}</small></li> }
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
-  const verBidones = !!tanda && (tanda.estado === 'afuera' || e.yo.avisa_bidones) || (vispera && e.yo.avisa_bidones)
-  const compras = TarjetaCompras()
-  const nada = !compras && !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !falla
+  const veBidones = e.yo.avisa_bidones || e.yo.es_admin
+  const verBidones = !!tanda && (tanda.estado === 'afuera' || veBidones) || (vispera && veBidones)
+  const compras = TarjetaCompras(), lista = e.compras.items.length, otraCompra = e.yo.es_admin && !compras && lista > 0 && !e.compras.hecha
+  const nada = !compras && !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !otraCompra && !falla
   return <>
     {extra}
     {falla && <article className="tarjeta"><header><h2>Algo no está funcionando</h2><p className="urgente">{falla.proceso}: {falla.detalle ?? 'no corre desde ' + momentoTxt(falla.ultimo)}</p></header><Boton onClick={() => ir('config')}>Ver el detalle</Boton></article>}
@@ -34,11 +40,12 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
     {verBidones && <TarjetaBidones />}
     {compras}
     {facturas.map(p => <article className="tarjeta" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}
-    {ajenos.length > 0 && <article className="tarjeta"><header><h2>Pagos sin hacer</h2><p>Le tocan a otra persona</p></header>
-      <ul className="lista">{ajenos.map(p => <li key={p.id}><span>{concepto(p.concepto_id).nombre} · {nombre(concepto(p.concepto_id).responsable)}</span><small>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small></li>)}</ul></article>}
+    {ajenos.length > 0 && <article className="tarjeta"><header><h2>Pendiente en la casa</h2></header><ul className="lista">{ajenos.map(filaCasa)}</ul><Boton onClick={() => ir('pagos')}>Ver los pagos</Boton></article>}
+    {otraCompra && <article className="tarjeta"><header><h2>Compras</h2><p>{lista} {lista === 1 ? 'producto' : 'productos'} en la lista · {e.compras.turno ? `Compra ${nombre(e.compras.turno)}` : 'Nadie se anotó todavía'}</p></header><Boton onClick={() => ir('compras')}>Ver la lista</Boton></article>}
     {nada && <p className="orden">Está todo en orden</p>}
     <div className="siempre"><Boton onClick={() => hoja(<><AgregarProductos alTerminar={() => hoja(null)} /><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>)}>Falta comprar</Boton></div>
     <BotonesAgua />
+    {e.yo.es_admin && <>{luego.length > 0 && <article className="tarjeta"><header><h2>Lo que viene</h2><p>Todavía no hay que hacer nada</p></header><ul className="lista">{luego.map(filaCasa)}</ul></article>}<Historial /></>}
   </>
 }
 
