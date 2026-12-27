@@ -44,7 +44,7 @@ export function TarjetaPago({ p }: { p: Pago }) {
 
   const titulo = <header><h2>{c.nombre}</h2><p className={urgente ? 'urgente' : ''}>{c.id === 'camion' ? 'Ya cargaron la cisterna' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header>
   const importe = <p className={p.importe == null ? 'importe falta' : 'importe'}>{pesos(p.importe)}{p.importe != null && !p.importe_confirmado && <small> a confirmar</small>}</p>
-  const subio = sube > 15 && <p className="urgente">Subió {sube} % desde la última vez.</p>
+  const subio = sube > e.tope_aumento && <p className="urgente">Subió {sube} % desde la última vez.</p>
   const cobro = c.cobro_cambio && <p className="alerta"><strong>Atención:</strong> {c.cobro_cambio} Revisá bien antes de pagar.</p>
   const id = `pago:${p.id}`
 

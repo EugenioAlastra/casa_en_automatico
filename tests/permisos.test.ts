@@ -3,13 +3,16 @@ import { casa } from './base'
 
 test('nadie lee ni escribe las tablas directo', async () => {
   const c = await casa('2027-01-04 10:00')
-  for (const t of ['personas','conceptos','pagos','historial','avisos','suscripciones','config','precios_historial','tandas_bidones','pedidos_agua','toques','latidos','feriados'])
+  for (const t of ['personas','conceptos','pagos','historial','avisos','suscripciones','config','precios_historial','tandas_bidones','pedidos_agua','toques','latidos','feriados','productos','compras','compra_items','comidas','menu'])
     for (const q of ['mama', 'admin', null] as const) await expect(c.como(q, `select * from ${t}`), t).rejects.toThrow(/permission denied/)
   await expect(c.como('mama', `select * from privado.ajustes`)).rejects.toThrow(/permission denied/)
   await expect(c.como('mama', `select tareas_ajustes()`)).rejects.toThrow(/permission denied/)
   await expect(c.como('mama', `select tareas_tomar()`)).rejects.toThrow(/permission denied/)
   await expect(c.como(null, `select estado_app()`)).rejects.toThrow(/permission denied/)
   await expect(c.como(null, `select hacer('se_acabo')`)).rejects.toThrow(/permission denied/)
+  await expect(c.como('mama', `select claves_instalacion()`)).rejects.toThrow('Sin permiso')
+  await expect(c.como('mama', `select sensor_cisterna('x','baja')`)).rejects.toThrow(/permission denied/)
+  await expect(c.como(null, `select correo_sincronizar('x')`)).rejects.toThrow('Clave incorrecta')
   await expect(c.como('mama', `update pulso set version=9`)).rejects.toThrow(/permission denied/)
 })
 test('todas las tablas tienen seguridad por fila', async () => {

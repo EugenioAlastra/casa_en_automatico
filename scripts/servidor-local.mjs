@@ -8,7 +8,7 @@ const raiz = new URL('..', import.meta.url)
 const db = new PGlite()
 const preparar = readFileSync(new URL('tests/base.ts', raiz), 'utf8').match(/PREPARAR = `([\s\S]*?)`/)[1]
 await db.exec(preparar)
-for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia']) await db.exec(readFileSync(new URL(`supabase/migrations/${f}.sql`, raiz), 'utf8'))
+for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia', '20261228000100_compras', '20261228000200_correo_y_sensor']) await db.exec(readFileSync(new URL(`supabase/migrations/${f}.sql`, raiz), 'utf8'))
 const usuarios = {}
 for (const [q, n] of [['admin', 'Administrador'], ['mama', 'Mamá'], ['papa', 'Papá'], ['hermana', 'Hermana']]) {
   const { rows: [u] } = await db.query(`insert into auth.users(email,email_confirmed_at) values ($1,now()) returning id`, [`${q}@ejemplo.com`])

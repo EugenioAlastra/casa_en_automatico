@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Boton, useCasa } from './casa'
+import { Conexiones } from './Instalar'
 import { cuandoVence, fechaTxt, leerImporte, momentoTxt } from './util'
 
 type V = Record<string, string | boolean | null>
@@ -37,7 +38,7 @@ export function Config({ abrir }: { abrir: string }) {
       <h3>{x.nombre}</h3><p className="ayuda">{x.entro ? 'Ya entró' : 'Todavía no entró'} · {x.dispositivos ? `avisos en ${x.dispositivos} ${x.dispositivos === 1 ? 'dispositivo' : 'dispositivos'}` : 'sin avisos activados'} · {a.toques?.[x.id] ?? 0} toques este mes</p>
       <label>Nombre<input name="nombre" defaultValue={x.nombre} required /></label><label>Cuenta de Google<input name="email" type="email" defaultValue={x.email ?? ''} /></label>
       <Si n="vista_simple" t="Vista simple (letra y botones grandes)" v={x.vista_simple} /><Si n="ve_importes" t="Ve importes y datos de pago" v={x.ve_importes} />
-      <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="activo" t="Puede entrar" v={x.activo} />
+      <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="avisa_compras" t="Avisos de compras" v={x.avisa_compras} /><Si n="activo" t="Puede entrar" v={x.activo} />
       <button className="boton">Guardar</button><Boton tipo="texto" onClick={() => hacer('aviso_prueba', { persona: x.id })}>Enviar aviso de prueba</Boton></form>)}</details>
 
     <details className="tarjeta"><summary>Pagos: alias, importes y responsables</summary>{e.conceptos.map(c => <form key={c.id + c.importe} className="bloque" onSubmit={enviar('guardar_concepto', { id: c.id }, ['importe'])}>
@@ -55,8 +56,15 @@ export function Config({ abrir }: { abrir: string }) {
       <label>Quién lo pide<select name="responsable_cisterna" defaultValue={a.config.responsable_cisterna}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
       <label>Enlace para abrir Mercado Pago<input name="url_mercado_pago" type="url" required defaultValue={a.config.url_mercado_pago} /></label><button className="boton principal">Guardar</button></form></details>
 
+    <details className="tarjeta"><summary>Correos, aumentos y menú</summary><form onSubmit={ev => { const v = leerForm(ev); if (v) void hacer('guardar_ajustes', { ...v, menu_activo: v.menu_activo ? 'si' : 'no' }) }}>
+      {(['luz', 'gas'] as const).map(k => <div className="bloque" key={k}><label>Correo que manda la factura de {k}<input name={`correo_${k}`} defaultValue={a.config[`correo_${k}`] ?? ''} placeholder="facturas@empresa.com" autoCapitalize="none" autoComplete="off" /></label>
+        <label>Página del botón de pago de {k}<input name={`enlace_${k}`} defaultValue={a.config[`enlace_${k}`] ?? ''} placeholder="pagos.empresa.com" autoCapitalize="none" autoComplete="off" /></label></div>)}
+      <label>Avisarme si algo sube más de (%)<input name="tope_aumento" type="number" min="1" max="999" required defaultValue={e.tope_aumento} /></label>
+      <Si n="menu_activo" t="Proponer el menú todos los jueves" v={a.config.menu_activo === 'si'} /><button className="boton principal">Guardar</button></form></details>
+    <details className="tarjeta"><summary>Conectar Gmail y el sensor</summary><Conexiones /></details>
+
     <details className="tarjeta"><summary>Cómo está funcionando</summary>
-      <ul className="lista">{a.latidos?.map(l => <li key={l.proceso}><span className={l.ok ? '' : 'urgente'}>{({ cada_hora: 'Revisión de avisos', diaria: 'Preparación diaria' } as Record<string, string>)[l.proceso] ?? l.proceso}: {l.ok ? 'bien' : 'con problemas'}</span><small>{l.ultimo && momentoTxt(l.ultimo)}{l.detalle && ` · ${l.detalle}`}</small></li>) ?? <li>Todavía no corrió ninguna tarea.</li>}</ul>
+      <ul className="lista">{a.latidos?.map(l => <li key={l.proceso}><span className={l.ok ? '' : 'urgente'}>{({ cada_hora: 'Revisión de avisos', diaria: 'Preparación diaria', correo: 'Lectura de correos', sensor: 'Sensor de la cisterna' } as Record<string, string>)[l.proceso] ?? l.proceso}: {l.ok ? 'bien' : 'con problemas'}</span><small>{l.ultimo && momentoTxt(l.ultimo)}{l.detalle && ` · ${l.detalle}`}</small></li>) ?? <li>Todavía no corrió ninguna tarea.</li>}</ul>
       <h3>Avisos</h3><ul className="lista">{a.avisos.map(x => <li key={x.id}><span>{x.titulo} · {nombre(x.para)}</span><small>{momentoTxt(x.momento)} · {x.respondido_en ? 'respondido' : x.abierto_en ? 'abierto' : ({ pendiente: 'programado', enviando: 'saliendo', enviado: 'enviado', fallo: 'no se pudo entregar' } as Record<string, string>)[x.estado]}{x.error && ` · ${x.error}`}</small></li>)}</ul></details>
 
     <details className="tarjeta"><summary>Feriados</summary><p className="ayuda">Se revisan solos todos los lunes.</p><ul className="lista">{a.feriados?.map(f => <li key={f.fecha}><span>{fechaTxt(f.fecha)} de {f.fecha.slice(0, 4)}</span><small>{f.nombre}</small></li>)}</ul></details>

@@ -91,6 +91,21 @@ try {
   const [baja] = await Promise.all([ma.waitForEvent('download'), (async () => { await ma.getByText('Filtrar o descargar').click(); await b(ma, 'Descargar planilla (CSV)').click() })()]); assert.match(baja.suggestedFilename(), /\.csv$/)
   // Letra del celular al doble y modo oscuro
   const gr = await entrar('mama', 'Pixel 7', 3, { colorScheme: 'dark', viewport: { width: 360, height: 740 } }); await gr.addStyleTag({ content: 'html{font-size:150%}' }); await revisar(gr); await foto(gr, 'mama-oscuro-letra-grande', true)
+  // Compras: agregar escribiendo, sugerencia, comprar menos una cosa y menú
+  await b(pa, 'Falta comprar').click(); await pa.getByLabel('¿Qué falta?').fill('2 leches, un maple de huevos y pan'); await pa.locator('dialog').getByRole('button', { name: 'Agregar', exact: true }).click(); await toast(pa, 'se agregaron 3')
+  await b(pa, 'Compras').click(); await revisar(pa); await foto(pa, 'papa-compras', true)
+  await b(pa, 'Compro yo').click(); await toast(pa, 'comprás vos'); await b(pa, 'Compra hecha').click(); await pa.getByText('Algo no había').click(); await pa.getByRole('checkbox', { name: 'Pan' }).check(); await foto(pa, 'papa-compra-hecha')
+  await b(pa, 'Listo, menos lo marcado').click(); await toast(pa, 'Listo')
+  assert.deepEqual((await sql(`select p.nombre from compra_items i join productos p on p.id=i.producto_id where estado='pendiente'`)).map(x => x.nombre), ['Pan'])
+  await sql(`insert into compra_items(producto_id,estado,agregado_en,resuelto_en) select id,'comprado',now(),d::timestamptz from productos, unnest(array['2026-12-23','2026-12-30']) d where clave='huevo'`)
+  await reloj('2027-01-11 10:00'); await sql('select privado.cada_hora()'); await pa.reload(); await b(pa, 'Compras').click(); await pa.getByText('Se compra cada semana').waitFor(); await foto(pa, 'papa-sugerencia', true)
+  await b(pa, 'Agregar Huevos').click(); await toast(pa, 'se agregó huevos')
+  await pa.getByText('Menú de la semana').click()
+  for (const [n, i] of [['Tarta', 'acelga, 2 tapas de tarta'], ['Guiso', 'lentejas'], ['Milanesas', '1 kilo de carne']]) { await b(pa, 'Agregar una comida').click(); await pa.getByLabel('Nombre').fill(n); await pa.getByLabel(/Qué lleva/).fill(i); await b(pa, 'Guardar').click(); await toast(pa, 'Listo'); await pa.locator('dialog').waitFor({ state: 'detached' }) }
+  await b(pa, 'Completar la semana').click(); await toast(pa, 'menú está armado'); await pa.getByText('Lentejas').first().waitFor(); await revisar(pa); await foto(pa, 'papa-menu', true)
+  await adm.reload(); await b(adm, 'Configurar').click(); await adm.getByText('Conectar Gmail y el sensor').click(); await b(adm, 'Copiar el texto para Gmail').click(); await toast(adm, 'Copiado')
+  const gs = await adm.evaluate(() => navigator.clipboard.readText()); assert.match(gs, /var CLAVE = '[0-9a-f]{64}'/); assert.doesNotMatch(gs, /'__/); await foto(adm, 'admin-conexiones')
+
   // Notificación: se muestra, y el botón registra sin abrir la app
   const pagoLuz = (await sql(`select id from pagos where clave='luz:2027-01'`))[0].id
   await reloj('2027-01-08 09:00'); const [t] = (await sql('select tareas_tomar() r'))[0].r.filter(x => x.entidad_id === pagoLuz && x.acciones.some(a => a.id === 'pagado'))

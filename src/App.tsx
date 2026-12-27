@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { activarAvisos, esIphone, guardar, hacer as mandar, instalada, leer, puedeAvisos, supa, toque, vaciarCola, type Estado } from './api'
 import { Boton, Contexto, Hoja, type Casa } from './casa'
 import { Config } from './Config'
-import { Agua, Compras, Estadisticas, Hoy, Pagos } from './Pestanias'
+import { Compras } from './Compras'
+import { Agua, Estadisticas, Hoy, Pagos } from './Pestanias'
 
 const MENU: [string, string, ReactNode][] = [
   ['hoy', 'Hoy', <path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" />],
@@ -20,7 +21,7 @@ const Marco = ({ children }: { children: ReactNode }) => <main className="centro
 
 export function App() {
   const [sesion, setSesion] = useState<Session | null | undefined>(undefined)
-  const [e, setE] = useState<Estado | null>(() => leer('estado', null))
+  const [e, setE] = useState<Estado | null>(() => { const g = leer<Estado | null>('estado', null); return g?.compras ? g : null })
   const [afuera, setAfuera] = useState(false); const [sinRed, setSinRed] = useState(false)
   const [pes, setPes] = useState('hoy'); const [filtro, setFiltro] = useState('')
   const [aviso, setAviso] = useState<{ m: string; deshacer?: number; n: number } | null>(null)
@@ -70,9 +71,10 @@ export function App() {
   // Una notificación lleva directo a su tarjeta.
   useEffect(() => {
     if (!ver || !e) return
-    setPes('hoy')
+    const lista = ver.startsWith('compras')
+    setPes(lista ? 'compras' : 'hoy')
     const t = setTimeout(() => {
-      const x = document.getElementById(ver)
+      const x = document.getElementById(lista ? 'lista' : ver)
       if (x) { x.scrollIntoView({ block: 'center' }); x.classList.add('marcada'); setTimeout(() => x.classList.remove('marcada'), 2500) }
       setVer('')
     }, 150)
@@ -86,12 +88,12 @@ export function App() {
       const mudo = accion === 'abrio_pago'
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
-      if (!mudo) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
+      if (!mudo) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'guardar_comida', 'cambiar_rubro'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
       if (!r.enCola) await refrescar()
       return r
     },
     ir: (p, f = '') => { setPes(p); setFiltro(f); scrollTo(0, 0) },
-    nombre: id => e.personas.find(p => p.id === id)?.nombre ?? 'alguien',
+    nombre: id => e.personas.find(p => p.id === id)?.nombre ?? 'el sensor',
     concepto: id => e.conceptos.find(c => c.id === id) ?? { id, nombre: id, tipo: 'transferencia', categoria: 'otros', orden: 99, responsable: '' },
   }), [e, avisar, refrescar])
 

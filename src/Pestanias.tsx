@@ -1,4 +1,5 @@
 import type { Pago } from './api'
+import { AgregarProductos, TarjetaCompras } from './Compras'
 import { BotonesAgua, TarjetaBidones, TarjetaCisterna, useAgua } from './Agua'
 import { Boton, debePagar, useCasa } from './casa'
 import { Historial } from './Historial'
@@ -11,7 +12,7 @@ const pagadosEn = (ps: Pago[], mes: string) => ps.filter(p => p.estado === 'paga
 const mesAnterior = (hoy: string) => new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7) - 2, 1)).toISOString().slice(0, 7)
 
 export function Hoy({ extra }: { extra: React.ReactNode }) {
-  const { e, concepto, nombre, ir } = useCasa(); const { pedido, tanda, vispera } = useAgua()
+  const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido, tanda, vispera } = useAgua()
   const cambioEsteMes = e.tandas.some(t => t.cambiados_en && diaDe(t.cambiados_en).startsWith(e.hoy.slice(0, 7)))
   const mios = pendientes(e.pagos).filter(p => {
     const c = concepto(p.concepto_id), d = diasEntre(e.hoy, p.vence)
@@ -24,17 +25,20 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 4) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
   const verBidones = !!tanda && (tanda.estado === 'afuera' || e.yo.avisa_bidones) || (vispera && e.yo.avisa_bidones)
-  const nada = !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !falla
+  const compras = TarjetaCompras()
+  const nada = !compras && !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !falla
   return <>
     {extra}
     {falla && <article className="tarjeta"><header><h2>Algo no está funcionando</h2><p className="urgente">{falla.proceso}: {falla.detalle ?? 'no corre desde ' + momentoTxt(falla.ultimo)}</p></header><Boton onClick={() => ir('config')}>Ver el detalle</Boton></article>}
     <TarjetaCisterna />
     {mios.map(p => <TarjetaPago key={p.id} p={p} />)}
     {verBidones && <TarjetaBidones />}
+    {compras}
     {facturas.map(p => <article className="tarjeta" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}
     {ajenos.length > 0 && <article className="tarjeta"><header><h2>Pagos sin hacer</h2><p>Le tocan a otra persona</p></header>
       <ul className="lista">{ajenos.map(p => <li key={p.id}><span>{concepto(p.concepto_id).nombre} · {nombre(concepto(p.concepto_id).responsable)}</span><small>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small></li>)}</ul></article>}
     {nada && <p className="orden">Está todo en orden</p>}
+    <div className="siempre"><Boton onClick={() => hoja(<><AgregarProductos alTerminar={() => hoja(null)} /><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>)}>Falta comprar</Boton></div>
     <BotonesAgua />
   </>
 }
@@ -55,11 +59,6 @@ export function Agua() {
     <Boton onClick={() => ir('estadisticas', 'agua')}>Ver más</Boton>
     <Historial tema="agua" />
   </>
-}
-
-export function Compras() {
-  return <article className="tarjeta"><header><h2>La lista de compras llega más adelante</h2></header>
-    <p>Primero dejamos andando los pagos y el agua. Después se suma la lista compartida acá mismo.</p></article>
 }
 
 export function Pagos() {
@@ -83,17 +82,19 @@ export function Pagos() {
   </>
 }
 
-const CATEGORIAS: Record<string, string> = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes' }
+const CATEGORIAS: Record<string, string> = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', comida: 'Comida y compras' }
 export function Estadisticas({ filtro }: { filtro: string }) {
   const { e, concepto } = useCasa()
-  const mes = pagadosEn(e.pagos, e.hoy.slice(0, 7)), antes = pagadosEn(e.pagos, mesAnterior(e.hoy)), total = suma(mes)
-  const cat = Object.keys(CATEGORIAS).map(k => [k, suma(mes.filter(p => concepto(p.concepto_id).categoria === k))] as const).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])
-  const v = antes.length ? Math.round((total / suma(antes) - 1) * 100) : null
+  const mes = pagadosEn(e.pagos, e.hoy.slice(0, 7)), antes = pagadosEn(e.pagos, mesAnterior(e.hoy))
+  const comida = (m: string) => e.compras.compras.filter(c => diaDe(c.en).startsWith(m)).reduce((t, c) => t + Number(c.total ?? 0), 0)
+  const total = suma(mes) + comida(e.hoy.slice(0, 7)), totalAntes = suma(antes) + comida(mesAnterior(e.hoy))
+  const cat = Object.keys(CATEGORIAS).map(k => [k, k === 'comida' ? comida(e.hoy.slice(0, 7)) : suma(mes.filter(p => concepto(p.concepto_id).categoria === k))] as const).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])
+  const v = totalAntes ? Math.round((total / totalAntes - 1) * 100) : null
   return <>
     {e.yo.ve_importes && <><h2 className="seccion">Gasto de {mesTxt(e.hoy)}</h2>
       <div className="datos"><div><strong>{pesos(total)}</strong><span>{v == null || !Number.isFinite(v) ? 'La comparación aparece cuando haya un mes anterior cargado' : `${Math.abs(v)} % ${v < 0 ? 'menos' : 'más'} que en todo ${mesTxt(mesAnterior(e.hoy) + '-01')}`}</span></div></div>
       <ul className="barras">{cat.map(([k, n]) => <li key={k}><span>{CATEGORIAS[k]}</span><span>{pesos(n)}</span><i style={{ width: `${n / cat[0][1] * 100}%` }} /></li>)}</ul>
-      {!cat.length && <p className="ayuda">Todavía no hay pagos este mes.</p>}
+      {!cat.length && <p className="ayuda">Todavía no hay gastos este mes.</p>}
       <p className="ayuda">El panel completo llega en la etapa 4. Los datos ya se están guardando.</p></>}
     <Historial completo tema={filtro} key={filtro} />
   </>

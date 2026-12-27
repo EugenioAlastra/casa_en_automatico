@@ -1,0 +1,67 @@
+import { expect, test } from 'vitest'
+import { casa } from './base'
+const it = (...n: string[]) => ({ items: n.map(nombre => ({ nombre })) })
+const lista = async (c: any) => (await c.estado('papa')).compras
+
+test('aprende: un maple por semana se recomienda la semana siguiente', async () => {
+  const c = await casa('2027-01-08 10:00')
+  for (const s of ['2027-01-09', '2027-01-16', '2027-01-23']) {
+    expect((await lista(c)).sugerencias).toEqual([])
+    await c.reloj(`${s} 11:00`); await c.hacer('papa', 'agregar_compra', { items: [{ nombre: s === '2027-01-16' ? 'huevo' : 'Huevos', cantidad: '1 maple' }] })
+    expect((await c.hacer('papa', 'compra_hecha', {})).ok).toBe(true)
+  }
+  expect((await c.fila('select 1 from productos')).length).toBe(1) // "huevo" y "Huevos" son lo mismo
+  await c.reloj('2027-01-24 10:00'); expect((await lista(c)).sugerencias).toEqual([]) // recién comprado
+  await c.reloj('2027-01-26 10:00')
+  const [s] = (await lista(c)).sugerencias
+  expect(s).toMatchObject({ nombre: 'Huevos', cantidad: '1 maple', motivo: 'Se compra cada semana' })
+  await c.hacer('hermana', 'agregar_compra', { items: [{ producto: s.producto, origen: 'habitual', motivo: s.motivo }] })
+  const l = await lista(c); expect(l.sugerencias).toEqual([]); expect(l.items[0]).toMatchObject({ nombre: 'Huevos', cantidad: '1 maple' })
+})
+test('"Ya hay" calla la sugerencia por un ciclo', async () => {
+  const c = await casa('2027-01-08 10:00')
+  for (const s of ['2027-01-09', '2027-01-16', '2027-01-23']) { await c.reloj(`${s} 11:00`); await c.hacer('papa', 'agregar_compra', it('Leche')); await c.hacer('papa', 'compra_hecha') }
+  await c.reloj('2027-01-28 10:00')
+  const [s] = (await lista(c)).sugerencias; const r = await c.hacer('papa', 'callar_sugerencia', { producto: s.producto })
+  expect((await lista(c)).sugerencias).toEqual([])
+  await c.hacer('papa', 'deshacer', { historial_id: r.historial_id }); expect((await lista(c)).sugerencias.length).toBe(1)
+})
+test('compra hecha: todo menos lo que no había, que sigue en la lista; y se deshace', async () => {
+  const c = await casa('2027-01-09 10:00')
+  await c.hacer('papa', 'agregar_compra', it('Pan', 'Leche', 'Yerba'))
+  expect((await c.hacer('mama', 'agregar_compra', it('leches'))).mensaje).toBe('Ya estaba en la lista')
+  const yerba = (await lista(c)).items.find((x: any) => x.nombre === 'Yerba')
+  const r = await c.hacer('hermana', 'compra_hecha', { faltaron: [yerba.id], total: 15000, negocio: 'Almacén' })
+  let l = await lista(c)
+  expect(l.items.map((x: any) => [x.nombre, x.no_habia])).toEqual([['Yerba', true]]); expect(l.compras[0]).toMatchObject({ productos: 2, negocio: 'Almacén' })
+  await c.hacer('papa', 'agregar_compra', it('Pan'))
+  expect((await c.hacer('hermana', 'deshacer', { historial_id: r.historial_id })).ok).toBe(true)
+  l = await lista(c); expect(l.items.map((x: any) => x.nombre)).toEqual(['Leche', 'Pan', 'Yerba']); expect(l.compras).toEqual([])
+  expect((await c.hacer('hermana', 'compra_hecha', { total: -5 })).ok).toBe(false)
+})
+test('avisos: jueves, viernes si nadie se anotó, lunes y miércoles si falta; nunca a mamá', async () => {
+  const c = await casa('2027-01-06 23:00')
+  await c.hacer('mama', 'agregar_compra', it('Pan'))
+  const dia = async (d: string) => { await c.reloj(`${d} 00:00`); await c.db.exec('select privado.cada_hora()'); return (await c.avisos(`entidad='compras'`)).map(a => `${a.cuando.slice(11)} ${a.nombre}`) }
+  const tres = (h: string) => [`${h} Administrador`, `${h} Papá`, `${h} Hermana`]
+  expect(await dia('2027-01-07')).toEqual(tres('19:00')); expect(await dia('2027-01-08')).toEqual(tres('19:00'))
+  expect((await c.hacer('papa', 'compro_yo')).ok).toBe(true); expect((await c.hacer('hermana', 'compro_yo')).mensaje).toContain('Papá')
+  expect(await c.avisos(`entidad='compras'`)).toEqual([])
+  expect(await dia('2027-01-09')).toEqual([]); expect(await dia('2027-01-11')).toEqual(['10:00 Papá'])
+  await c.hacer('papa', 'compra_hecha'); expect(await dia('2027-01-13')).toEqual([])
+  expect(await dia('2027-01-14')).toEqual([]) // lista vacía: no molesta
+})
+test('menú: propone sin repetir y sugiere ingredientes con el motivo', async () => {
+  const c = await casa('2027-01-11 10:00')
+  expect((await c.hacer('papa', 'proponer_menu')).ok).toBe(false)
+  for (const [n, i] of [['Tarta', ['Acelga', 'Tapa de tarta']], ['Guiso', ['Lentejas']], ['Milanesas', ['Carne']], ['Fideos', ['Fideos']]] as const)
+    expect((await c.hacer('papa', 'guardar_comida', { nombre: n, ingredientes: [...i.map(nombre => ({ nombre })), { nombre: 'Sal', basico: true }] })).ok).toBe(true)
+  expect((await c.hacer('papa', 'proponer_menu')).ok).toBe(true)
+  let l = await lista(c); const m = Object.keys(l.menu).sort().map(k => l.menu[k])
+  expect(m.length).toBe(7); expect(new Set(m.slice(0, 4)).size).toBe(4)
+  expect(l.sugerencias.find((x: any) => x.nombre === 'Sal').motivo).toMatch(/^Fijate si hay/)
+  const tarta = l.comidas.find((x: any) => x.nombre === 'Tarta').id
+  await c.hacer('mama', 'elegir_menu', { fecha: '2027-01-12', comida: tarta }); l = await lista(c)
+  expect(l.sugerencias.find((x: any) => x.nombre === 'Acelga').motivo).toMatch(/^Para tarta del /)
+  await c.hacer('papa', 'quitar_comida', { id: tarta }); l = await lista(c); expect(Object.values(l.menu)).not.toContain(tarta)
+})

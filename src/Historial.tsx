@@ -30,7 +30,7 @@ export function Historial({ tema = '', completo = false }: { tema?: string; comp
   return <section><h2 className="seccion">Quién hizo qué</h2>
     <details className="filtros"><summary>Filtrar o descargar</summary>
       <label>Persona<select {...campo('persona')}><option value="">Todos</option>{e.personas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}<option value="sistema">El sistema</option></select></label>
-      {!tema && <label>Tema<select {...campo('tema')}><option value="">Todos</option><option value="pagos">Pagos</option><option value="agua">Agua</option>{e.yo.es_admin && <option value="config">Configuración</option>}</select></label>}
+      {!tema && <label>Tema<select {...campo('tema')}><option value="">Todos</option><option value="pagos">Pagos</option><option value="agua">Agua</option><option value="compras">Compras</option>{e.yo.es_admin && <option value="config">Configuración</option>}</select></label>}
       <label>Desde<input type="date" {...campo('desde')} /></label><label>Hasta<input type="date" {...campo('hasta')} /></label>
       <Boton onClick={bajar}>Descargar planilla (CSV)</Boton></details>
     {falla && <p className="ayuda">No hay internet. El historial aparece cuando vuelva.</p>}
