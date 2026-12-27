@@ -82,7 +82,7 @@ export function Config({ abrir }: { abrir: string }) {
       <h3>{x.nombre}</h3><p className="ayuda">{x.entro ? 'Ya entró' : 'Todavía no entró'} · {x.dispositivos ? `avisos en ${x.dispositivos} ${x.dispositivos === 1 ? 'dispositivo' : 'dispositivos'}` : 'sin avisos activados'} · {a.toques?.[x.id] ?? 0} toques este mes</p>
       <label>Nombre<input name="nombre" defaultValue={x.nombre} required /></label><label>Cuenta de Google<input name="email" type="email" defaultValue={x.email ?? ''} /></label>
       <Si n="vista_simple" t="Vista simple (letra y botones grandes)" v={x.vista_simple} /><Si n="ve_importes" t="Ve importes y datos de pago" v={x.ve_importes} />
-      <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="avisa_compras" t="Avisos de compras" v={x.avisa_compras} /><Si n="activo" t="Puede entrar" v={x.activo} />
+      <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="avisa_compras" t="Avisos de compras" v={x.avisa_compras} />{!x.es_admin && <Si n="avisa_demoras" t="Recibe los mismos avisos de demoras que yo" v={x.avisa_demoras} />}<Si n="activo" t="Puede entrar" v={x.activo} />
       <button className="boton">Guardar</button><Boton tipo="texto" onClick={() => hacer('aviso_prueba', { persona: x.id })}>Enviar aviso de prueba</Boton></form>)}</details>
 
     <details className="tarjeta"><summary>Pagos: fechas, alias e importes</summary><Pagos /></details>

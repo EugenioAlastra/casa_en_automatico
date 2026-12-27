@@ -20,17 +20,18 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
     if (c.tipo === 'debito' && p.saldo_ok_en) return p.vence < e.hoy
     return !p.avisa_desde || p.avisa_desde <= e.hoy
   })
-  // Quien administra ve toda la casa: lo suyo primero, y abajo lo que le toca a cada uno.
-  const casa = e.yo.es_admin ? pendientes(e.pagos).filter(p => !mios.includes(p)) : []
-  const ajenos = casa.filter(p => !esperaFactura(p) && (!p.avisa_desde || p.avisa_desde <= e.hoy)), luego = casa.filter(p => !ajenos.includes(p) && diasEntre(e.hoy, p.vence) <= 31)
+  // Todos ven qué está pendiente, así pueden recordárselo a quien le toca. Lo que viene y los movimientos, solo quien administra.
+  const yaToca = (p: Pago) => !esperaFactura(p) && !(concepto(p.concepto_id).tipo === 'debito' && p.saldo_ok_en && p.vence >= e.hoy) && (p.avisa_desde ? p.avisa_desde <= e.hoy : diasEntre(e.hoy, p.vence) <= 10)
+  const casa = pendientes(e.pagos).filter(p => !mios.includes(p))
+  const ajenos = casa.filter(yaToca), luego = casa.filter(p => !ajenos.includes(p) && diasEntre(e.hoy, p.vence) <= 31)
   const filaCasa = (p: Pago) => { const c = concepto(p.concepto_id), quien = p.anotado ?? (c.id === 'patentes' ? null : c.responsable)
     return <li key={p.id}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}</span>
       <small><span className={diasEntre(e.hoy, p.vence) <= 0 && !p.vence_estimado ? 'urgente' : ''}>{esperaFactura(p) ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</span>{quien && ` · ${quien === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(quien)}`}`}</small></li> }
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
   const veBidones = e.yo.avisa_bidones || e.yo.es_admin
-  const verBidones = !!tanda && (tanda.estado === 'afuera' || veBidones) || (vispera && veBidones)
-  const compras = TarjetaCompras(), lista = e.compras.items.length, otraCompra = e.yo.es_admin && !compras && lista > 0 && !e.compras.hecha
+  const verBidones = !!tanda || (vispera && veBidones)
+  const compras = TarjetaCompras(), lista = e.compras.items.length, otraCompra = !compras && lista > 0 && !e.compras.hecha
   const nada = !compras && !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !otraCompra && !falla
   return <>
     {extra}
