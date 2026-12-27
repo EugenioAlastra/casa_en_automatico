@@ -91,7 +91,7 @@ export function TarjetaPago({ p }: { p: Pago }) {
       <Boton onClick={() => marcarSalida(false)}>Todavía no</Boton></div>}
     {!salio && <>
       {puede && <><Boton tipo="principal" onClick={pagar}>Pagar</Boton>
-        <p className="ayuda">{pagina ? `Se abre la página de pago. ${c.cliente ? 'Pegá el número, que ya queda copiado, revisá' : 'Revisá'} el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
+        <p className="ayuda">{pagina ? `Se abre la página de pago. ${c.cliente ? 'Si te pide el número, pegalo: ya queda copiado. ' : ''}Revisá el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
       {!puede && transfiere && !c.alias && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
       {!puede && !transfiere && <p className="ayuda">Se paga con el botón que llega en el correo.</p>}
       <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>{otra ? `Ya pagué la de ${mesTxt(p.vence)}` : 'Ya lo pagué'}</Boton>
