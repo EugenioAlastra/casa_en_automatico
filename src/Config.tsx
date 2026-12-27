@@ -88,8 +88,7 @@ export function Config({ abrir }: { abrir: string }) {
     <details className="tarjeta"><summary>Pagos: fechas, alias e importes</summary><Pagos /></details>
 
     <details className="tarjeta"><summary>Camión de agua y Mercado Pago</summary><form onSubmit={enviar('guardar_config')}>
-      <label>Teléfono del aguatero (con código de país: 549…)<input name="telefono_aguatero" type="tel" defaultValue={a.config.telefono_aguatero ?? ''} /></label>
-      <label>Mensaje<textarea name="mensaje_aguatero" rows={4} defaultValue={a.config.mensaje_aguatero ?? ''} /></label>
+      <label>Mensaje para pedir el camión<textarea name="mensaje_aguatero" rows={4} defaultValue={a.config.mensaje_aguatero ?? ''} /></label>
       <label>Quién lo pide<select name="responsable_cisterna" defaultValue={a.config.responsable_cisterna}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
       <label>Enlace para abrir Mercado Pago<input name="url_mercado_pago" type="url" required defaultValue={a.config.url_mercado_pago} /></label><button className="boton principal">Guardar</button></form></details>
 

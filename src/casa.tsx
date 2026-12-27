@@ -29,3 +29,11 @@ export function Hoja({ children, cerrar }: { children: ReactNode; cerrar: () => 
 }
 
 export const debePagar = (e: Estado, p: Pago) => p.anotado === e.yo.id || e.conceptos.find(c => c.id === p.concepto_id)?.responsable === e.yo.id
+
+export function useCopiar() {
+  const { avisar, hoja } = useCasa()
+  return async (texto: string, que: string) => {
+    try { await navigator.clipboard.writeText(texto); avisar(`${que} copiado`); return true }
+    catch { hoja(<><h2>Copialo a mano</h2><p className="copiable">{texto}</p><Boton onClick={() => hoja(null)}>Volver</Boton></>); return false }
+  }
+}

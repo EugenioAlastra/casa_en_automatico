@@ -42,7 +42,7 @@ test('la hermana no ve importes ni datos de cobro', async () => {
   await c.db.exec('select privado.generar_pagos()')
   await c.hacer('papa', 'cisterna_baja'); await c.hacer('hermana', 'ya_cargaron')
   const e = JSON.stringify(await c.estado('hermana'))
-  expect(e).not.toMatch(/81234|ALIAS|Fulano|"config"|"enlace_aguatero": ?"/)
+  expect(e).not.toMatch(/81234|ALIAS|Fulano|"config"|"mensaje_aguatero": ?"/)
   const p = (await c.uno(`select id from pagos where concepto_id='camion'`)).id
   expect((await c.hacer('hermana', 'pagado', { pago: p })).ok).toBe(false)
   await c.hacer('mama', 'pagado', { pago: p })

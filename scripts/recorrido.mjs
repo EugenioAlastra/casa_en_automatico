@@ -43,8 +43,7 @@ try {
     if (alias) { await f.getByLabel('Alias o CBU').fill(alias); await f.getByLabel('Titular').fill('Titular Ejemplo') } await f.getByLabel('Importe habitual').fill(imp)
     await f.getByRole('button', { name: 'Guardar' }).click(); await toast(adm, 'Listo'); await adm.waitForTimeout(150)
   }
-  await adm.getByText('Camión de agua y Mercado Pago').click(); await adm.getByLabel(/Teléfono del aguatero/).fill('5492610000000')
-  await adm.locator('form', { has: adm.getByLabel(/Teléfono del aguatero/) }).getByRole('button', { name: 'Guardar' }).click(); await toast(adm, 'Listo')
+  assert.equal(await adm.getByText(/teléfono del aguatero/i).count(), 0)
   await adm.getByText('Cargar una factura o importe').click()
   const fac = adm.locator('details', { hasText: 'Cargar una factura' }).first(), sel = fac.locator('select').first()
   await sel.selectOption({ label: (await sel.locator('option').allTextContents()).find(x => x.startsWith('Gas')) })
@@ -84,7 +83,7 @@ try {
   await pa.reload(); await b(pa, 'Cisterna baja').click(); await toast(pa, 'Ya se avisó')
   await ma.reload(); await b(ma, 'Ya lo envié').waitFor(); assert.equal(await ma.getByRole('heading', { name: 'Bidones de agua' }).count(), 0, 'bidones no aparece antes del 10')
   for (const x of [ma, pa, he]) assert.equal(await b(x, 'Configurar').count(), 0, 'solo el administrador configura')
-  assert.match(await ma.getByRole('link', { name: 'Pedir agua' }).getAttribute('href'), /^https:\/\/wa\.me\/5492610000000\?text=Hola/)
+  await ma.locator('article', { hasText: 'Falta agua en la cisterna' }).screenshot({ path: `${process.env.FOTOS ?? '.'}/mama-cisterna.png` }); await b(ma, 'Copiar mensaje').click(); await toast(ma, 'Mensaje copiado'); assert.match(await ma.evaluate(() => navigator.clipboard.readText()), /^Hola, ¿cómo le va\? Necesitamos un camión/)
   await foto(ma, 'mama-hoy-miercoles', true)
   await b(ma, 'Ya lo envié').click(); await toast(ma, 'Listo'); await pa.reload(); await b(pa, 'Ya cargaron').click(); await toast(pa, 'Listo')
   await ma.reload(); await ma.getByText(/Pedile el alias a quien trajo el agua/).waitFor(); await b(ma, 'Abrir Mercado Pago').waitFor(); assert.equal(await ma.getByText('Falta cargar el alias').count(), 0);  assert.equal(await ma.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches && getComputedStyle(document.body).backgroundColor), 'rgb(244, 244, 244)', 'siempre clara'); await ma.locator('article', { hasText: 'Camión de agua' }).screenshot({ path: `${process.env.FOTOS ?? '.'}/mama-camion.png` }); await b(ma, 'Pagué en efectivo').click(); await toast(ma, 'Listo'); assert.equal(await b(ma, 'Ya la aprobé').count(), 0, 'la camioneta aparece el 7'); await reloj('2027-01-07 09:00'); await ma.reload(); await ma.getByText(/La última fue de \$410\.000/).waitFor(); await foto(ma, 'mama-camioneta'); await b(ma, 'Ya la aprobé').click(); await b(ma, 'No me acuerdo').click(); await toast(ma, 'Listo'); await b(ma, 'Pagos').click(); await b(ma, 'Poner el importe').click(); await ma.getByLabel('Importe en pesos').fill('421300'); await ma.locator('dialog').getByRole('button', { name: 'Guardar' }).click(); await ma.getByText(/camioneta · \$421\.300/).first().waitFor(); await b(ma, 'Hoy').click()

@@ -1,5 +1,5 @@
 import { toque } from './api'
-import { Boton, useCasa } from './casa'
+import { Boton, useCasa, useCopiar } from './casa'
 import { diaDe, diaTxt, diasEntre, momentoTxt } from './util'
 
 export function useAgua() {
@@ -29,14 +29,14 @@ export function TarjetaBidones() {
 }
 
 export function TarjetaCisterna() {
+  const copiar = useCopiar()
   const { e, hacer, nombre } = useCasa(); const { pedido: q } = useAgua()
   if (!q) return null
   if (q.estado === 'baja') return <article className="tarjeta" id={`pedido:${q.id}`}>
     <header><h2>Falta agua en la cisterna</h2><p className="urgente">Avisó {nombre(q.baja_por)}, {momentoTxt(q.baja_en)}</p></header>
     {e.es_responsable_cisterna ? <>
-      {e.enlace_aguatero ? <a className="boton principal" href={e.enlace_aguatero} target="_blank" rel="noopener" onClick={() => toque('pedir agua')}>Pedir agua</a>
-        : <p className="ayuda">Falta cargar el teléfono del aguatero en la configuración.</p>}
-      <p className="ayuda">Se abre WhatsApp con el mensaje escrito. Solo tocá enviar y volvé.</p>
+      <Boton tipo="principal" onClick={() => { toque('copiar mensaje'); void copiar(e.mensaje_aguatero!, 'Mensaje') }}>Copiar mensaje</Boton>
+      <p className="ayuda">Pegalo en el WhatsApp del aguatero, envialo y volvé.</p>
       <Boton onClick={() => hacer('agua_pedida')}>Ya lo envié</Boton></> : <p>El camión lo pide {nombre(e.responsable_cisterna)}.</p>}
     <Boton tipo="texto" onClick={() => hacer('ya_cargaron')}>Ya cargaron</Boton></article>
   return <article className="tarjeta" id={`pedido:${q.id}`}>

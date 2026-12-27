@@ -52,12 +52,12 @@ test('"No hace falta" apaga los avisos de todos', async () => {
 })
 test('cisterna: avisa ya, a las 3 horas al administrador, y crea un solo pago', async () => {
   const c = await casa('2027-01-04 23:10')
-  await c.hacer('admin', 'guardar_config', { telefono_aguatero: '+54 9 261 000-0000' })
   expect((await c.hacer('papa', 'cisterna_baja')).ok).toBe(true)
   expect((await c.hacer('mama', 'cisterna_baja')).ok).toBe(false)
   const a = await c.avisos(`entidad='pedido'`)
   expect(a.map(x => `${x.cuando} ${x.nombre}`)).toEqual(['2027-01-04 23:10 Mamá', '2027-01-05 02:10 Administrador'])
-  expect(a[0].acciones[0].url).toMatch(/^https:\/\/wa\.me\/5492610000000\?text=Hola%2C%20%C2%BFc%C3%B3mo/)
+  expect(a[0].acciones).toEqual([{ id: 'agua_pedida', titulo: 'Ya lo envié' }]) // el teléfono cambia: no hay enlace
+  expect((await c.estado('mama')).mensaje_aguatero).toMatch(/^Hola, ¿cómo/); expect((await c.estado('papa')).mensaje_aguatero).toBeNull()
   expect((await c.hacer('papa', 'agua_pedida')).ok).toBe(false)
   expect((await c.hacer('mama', 'agua_pedida')).ok).toBe(true)
   expect((await c.avisos(`entidad='pedido'`)).map(x => `${x.cuando} ${x.nombre}`)).toEqual(['2027-01-05 23:10 Administrador'])

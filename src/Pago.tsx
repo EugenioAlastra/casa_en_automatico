@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { guardar, leer, toque, type Concepto, type Pago } from './api'
-import { Boton, useCasa } from './casa'
+import { Boton, useCasa, useCopiar } from './casa'
 import { cuandoVence, diasEntre, frasePago, leerImporte, mesTxt, pesos } from './util'
 
 export function PedirImporte({ titulo, inicial, boton, omitir, listo }: { titulo: string; inicial?: number | null; boton: string; omitir?: string; listo: (n: number | null) => unknown }) {
@@ -18,7 +18,7 @@ export function PedirImporte({ titulo, inicial, boton, omitir, listo }: { titulo
 }
 
 export function TarjetaPago({ p }: { p: Pago }) {
-  const casa = useCasa(); const { e, hacer, avisar, hoja } = casa
+  const casa = useCasa(); const { e, hacer, hoja } = casa
   const c: Concepto = casa.concepto(p.concepto_id)
   const [salio, setSalio] = useState(() => leer<Record<string, string>>('salio', {})[p.id] === e.hoy)
   const marcarSalida = (v: boolean) => { const s = leer<Record<string, string>>('salio', {}); if (v) s[p.id] = e.hoy; else delete s[p.id]; guardar('salio', s); setSalio(v) }
@@ -26,10 +26,7 @@ export function TarjetaPago({ p }: { p: Pago }) {
   const urgente = faltan <= 0 && !p.vence_estimado && c.id !== 'camion'
   const sube = p.importe && p.importe_anterior ? Math.round((p.importe / p.importe_anterior - 1) * 100) : 0
 
-  const copiar = async (texto: string, que: string) => {
-    try { await navigator.clipboard.writeText(texto); avisar(`${que} copiado`); return true }
-    catch { hoja(<><h2>Copialo a mano</h2><p className="copiable">{texto}</p><Boton onClick={() => hoja(null)}>Volver</Boton></>); return false }
-  }
+  const copiar = useCopiar()
   const boleta = c.tipo === 'transferencia' && c.importe_fijo === false // el importe viene en la boleta
   const varia = (c.tipo === 'aprobacion' || c.tipo === 'debito' || boleta) && !p.importe_confirmado // la cuota cambia todos los meses
   const ultima = varia && p.importe != null && <p>La última fue de {pesos(p.importe)}. Esta puede ser distinta.</p>
