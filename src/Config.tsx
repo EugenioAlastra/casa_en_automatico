@@ -41,6 +41,7 @@ function Pagos() {
       {tipo === 'factura' && <><label>Página donde se paga<input name="pagina" type="url" placeholder="https://" defaultValue={c?.pagina ?? ''} autoComplete="off" /></label>
         <label>Número de cliente (NIC o número de cuenta)<input name="cliente" maxLength={40} defaultValue={c?.cliente ?? ''} autoComplete="off" /></label></>}
       {tipo !== 'factura' && <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c?.importe ?? ''} /></label>}
+      {tipo === 'transferencia' && <Si n="varia" t="El importe cambia todos los meses (se pone al pagar)" v={c?.importe_fijo === false} />}
       {tipo !== 'factura' && <label>{tipo === 'presencial' ? 'Dónde se paga' : 'Se paga desde'}<input name="cuenta" defaultValue={c?.cuenta ?? (tipo === 'transferencia' ? 'Mercado Pago' : '')} /></label>}
       {mensual && tipo !== 'factura' && <label>Cuotas que faltan (vacío si no termina)<input name="cuotas" type="number" min="1" max="600" defaultValue={faltan ?? ''} /></label>}
       <label>Responsable<select name="responsable" defaultValue={c?.responsable ?? e.conceptos.find(x => x.id === 'expensas')?.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>

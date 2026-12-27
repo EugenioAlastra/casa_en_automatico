@@ -89,3 +89,17 @@ test('cuotas que cambian todos los meses: nunca se da por bueno el importe anter
   expect((await c.hacer('mama', 'debito_si', { pago: (await c.pago('auto:2027-01')).id, importe: 420000 })).ok).toBe(true); expect(await c.pago('auto:2027-01')).toMatchObject({ importe: '420000.00', importe_confirmado: true })
   expect(await c.pago('auto:2027-02')).toMatchObject({ importe: '366000.00', importe_confirmado: true }) // el que ya estaba cargado se respeta
 })
+test('bidones: el importe sale de la boleta de cada mes', async () => {
+  const c = await casa('2027-01-04 09:00'); await c.db.exec('select privado.generar_pagos()')
+  const g = (x: any) => c.hacer('admin', 'guardar_concepto', { id: 'bidones', desde: 10, hasta: 15, importe: 24500, alias: 'A.B.C', titular: 'X', ...x }), bid = (m: string) => c.pago('bidones:2027-' + m)
+  await g({ varia: true }); const p = await bid('01'); expect(p).toMatchObject({ importe: '24500.00', importe_confirmado: false })
+  expect((await c.hacer('hermana', 'poner_importe', { pago: p.id, importe: 9 })).ok).toBe(false)
+  expect((await c.hacer('mama', 'poner_importe', { pago: p.id, importe: 38000 })).ok).toBe(true); expect((await c.hacer('mama', 'poner_importe', { pago: p.id, importe: 38700 })).ok).toBe(true)
+  expect(await bid('01')).toMatchObject({ importe: '38700.00', importe_confirmado: true, estado: 'pendiente' }); expect((await bid('02')).importe).toBe('24500.00')
+  expect((await c.avisos(`entidad_id='${p.id}' and a.estado='pendiente'`))[0].cuerpo).toContain('$38.700. ')
+  await c.hacer('mama', 'pagado', { pago: p.id }); expect(await bid('01')).toMatchObject({ estado: 'pagado', importe: '38700.00' }); expect(await bid('02')).toMatchObject({ importe_confirmado: false })
+  await c.hacer('mama', 'pagado', { pago: (await bid('02')).id }); expect(await bid('02')).toMatchObject({ estado: 'pagado', importe: null })
+  const exp = await c.pago('expensas:2027-01'); expect((await c.hacer('mama', 'poner_importe', { pago: exp.id, importe: 5 })).ok).toBe(false) // las expensas son fijas: se cambian para adelante
+  await c.hacer('admin', 'guardar_concepto', { id: 'expensas', desde: 1, hasta: 10, importe: 100, varia: false }); expect((await c.pago('expensas:2027-01')).importe_confirmado).toBe(true)
+  await c.hacer('admin', 'guardar_concepto', { id: 'expensas', desde: 1, hasta: 10, importe: 100, varia: true }); expect((await c.pago('expensas:2027-01')).importe_confirmado).toBe(false)
+})
