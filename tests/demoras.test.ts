@@ -7,6 +7,8 @@ test('demoras: Papá recibe lo mismo que el administrador, sin repetidos, y la h
   const c = await casa('2027-01-01 08:00', true); await c.db.exec('select privado.cada_hora()')
   const demora = `a.clave ~ ':(admin|dia_admin|saldo_admin)(:|$)'`
   const yo = await de(c, 'Administrador', demora); expect(yo.length).toBeGreaterThan(2); expect(await de(c, 'Papá', demora)).toEqual(yo); expect(await de(c, 'Hermana', demora)).toEqual([])
+  expect(yo.find(x => x.includes('Expensas'))).toMatch(/Vence el domingo 10\. Le toca a Mamá\.$/); expect((await c.avisos(`p.nombre='Papá' and ${demora} and titulo='Expensas'`))[0].acciones).toEqual([])
+  expect((await de(c, 'Mamá', `titulo='Expensas'`)).join()).not.toContain('Le toca')
   // Al pagar se apagan los dos.
   await c.hacer('mama', 'pagado', { pago: (await c.pago('expensas:2027-01')).id }); expect(await de(c, 'Papá', `titulo='Expensas' and momento < '2027-01-20'`)).toEqual([])
   // Un pago vencido les sigue avisando a los dos.
