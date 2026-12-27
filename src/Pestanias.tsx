@@ -3,7 +3,7 @@ import { AgregarProductos, TarjetaCompras } from './Compras'
 import { BotonesAgua, TarjetaBidones, TarjetaCisterna, useAgua } from './Agua'
 import { Boton, debePagar, useCasa } from './casa'
 import { Historial } from './Historial'
-import { TarjetaPago } from './Pago'
+import { PedirImporte, TarjetaPago } from './Pago'
 import { cuandoVence, diaTxt, diasEntre, diaDe, mesTxt, momentoTxt, pesos } from './util'
 
 const pendientes = (ps: Pago[]) => ps.filter(p => p.estado === 'pendiente')
@@ -61,12 +61,13 @@ export function Agua() {
 }
 
 export function Pagos() {
-  const { e, concepto, nombre, ir } = useCasa()
+  const { e, concepto, nombre, ir, hoja, hacer } = useCasa()
   const pen = pendientes(e.pagos), hechos = pagadosEn(e.pagos, e.hoy.slice(0, 7)).sort((a, b) => b.pagado_en!.localeCompare(a.pagado_en!)), ve = e.yo.ve_importes
   const sinImporte = pen.filter(p => p.importe == null && diasEntre(e.hoy, p.vence) <= 31).length
   const cerca = pen.filter(p => diasEntre(e.hoy, p.vence) <= 7), lejos = pen.filter(p => !cerca.includes(p))
   const fila = (p: Pago) => <li key={p.id}><span>{concepto(p.concepto_id).nombre}{ve && ` · ${pesos(p.importe)}`}</span>
-    <small>{p.estado === 'pagado' ? `${p.pagado_por ? nombre(p.pagado_por) : 'Confirmado por correo'}, ${momentoTxt(p.pagado_en!)}` : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small></li>
+    <small>{p.estado === 'pagado' ? `${p.pagado_por ? nombre(p.pagado_por) : 'Confirmado por correo'}, ${momentoTxt(p.pagado_en!)}` : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small>
+    {ve && p.estado === 'pagado' && p.importe == null && <Boton tipo="texto" onClick={() => hoja(<PedirImporte titulo={`¿Cuánto fue ${concepto(p.concepto_id).nombre}?`} boton="Guardar" listo={n => hacer('poner_importe', { pago: p.id, importe: n })} />)}>Poner el importe</Boton>}</li>
   return <>
     <h2 className="seccion">Pendientes</h2>
     {!cerca.length && <p className="ayuda">No hay pagos para esta semana.</p>}

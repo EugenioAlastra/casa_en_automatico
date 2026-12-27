@@ -30,9 +30,11 @@ export function TarjetaPago({ p }: { p: Pago }) {
     try { await navigator.clipboard.writeText(texto); avisar(`${que} copiado`); return true }
     catch { hoja(<><h2>Copialo a mano</h2><p className="copiable">{texto}</p><Boton onClick={() => hoja(null)}>Volver</Boton></>); return false }
   }
+  const varia = (c.tipo === 'aprobacion' || c.tipo === 'debito') && !p.importe_confirmado // la cuota cambia todos los meses
+  const ultima = varia && p.importe != null && <p>La última fue de {pesos(p.importe)}. Esta puede ser distinta.</p>
   const pagado = (accion = 'pagado') => {
     const fin = async (n: number | null) => { const r = await hacer(accion, n ? { pago: p.id, importe: n } : { pago: p.id }); if (r.ok) marcarSalida(false) }
-    if (p.importe == null) hoja(<PedirImporte titulo="¿Cuánto fue?" boton="Guardar" omitir="No me acuerdo" listo={fin} />)
+    if (p.importe == null || varia) hoja(<PedirImporte titulo={varia ? '¿De cuánto fue este mes?' : '¿Cuánto fue?'} boton="Guardar" omitir="No me acuerdo" listo={fin} />)
     else return fin(null)
   }
   // Un mismo correo puede traer dos facturas: se pueden pagar juntas.
@@ -61,16 +63,16 @@ export function TarjetaPago({ p }: { p: Pago }) {
     const paso = faltan < 0
     return <article className="tarjeta" id={id}>
       <header><h2>{c.nombre}</h2><p>{paso ? `Se debitaba el ${cuandoVence(p.vence, false, e.hoy).replace(/^Venció el /, '')}` : `Se debita sola. ${cuandoVence(p.vence, false, e.hoy).replace('Vence', 'Es')}`}</p></header>
-      {importe}
+      {varia ? ultima : importe}
       {paso ? <><p>¿Se debitó la cuota?</p>
-        <Boton tipo="principal" onClick={() => hacer('debito_si', { pago: p.id })}>Sí, se debitó</Boton>
+        <Boton tipo="principal" onClick={() => pagado('debito_si')}>Sí, se debitó</Boton>
         <Boton onClick={() => hacer('debito_no', { pago: p.id })}>No</Boton></>
       : p.saldo_ok_en ? <p>Hay saldo en la cuenta del {c.cuenta}.</p>
       : <><p>Fijate que haya saldo en la cuenta del {c.cuenta}.</p><Boton tipo="principal" onClick={() => hacer('hay_saldo', { pago: p.id })}>Hay saldo</Boton></>}
     </article>
   }
-  if (c.tipo === 'aprobacion') return <article className="tarjeta" id={id}>{titulo}{importe}
-    <p>Hay que entrar a {c.cuenta} y aprobar la cuota.</p>
+  if (c.tipo === 'aprobacion') return <article className="tarjeta" id={id}>{titulo}{!varia && importe}
+    <p>Hay que entrar a {c.cuenta} y aprobar la cuota.{varia && ' Fijate de cuánto es, así queda anotado.'}</p>{ultima}
     <Boton tipo="principal" onClick={() => pagado()}>Ya la aprobé</Boton></article>
   if (c.tipo === 'presencial') return <article className="tarjeta" id={id}>{titulo}{e.yo.ve_importes && importe}
     <p>Se paga en persona en {c.cuenta ?? 'la Bolsa de Comercio'}, con efectivo o Mercado Pago.{p.anotado && ` Va ${casa.nombre(p.anotado)}.`}</p>
