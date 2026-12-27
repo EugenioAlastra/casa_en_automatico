@@ -39,6 +39,7 @@ export function TarjetaPago({ p }: { p: Pago }) {
   const pagar = async () => {
     toque('pagar'); void hacer('abrio_pago', { pago: p.id })
     if (p.enlace) { marcarSalida(true); window.open(p.enlace, '_blank', 'noopener'); return }
+    if (c.pagina) { if (!c.cliente || await copiar(c.cliente, 'Número')) { marcarSalida(true); window.open(c.pagina, '_blank', 'noopener') } return }
     if (await copiar(frasePago(p.importe!, c.alias!), 'Texto')) { marcarSalida(true); window.open(e.url_mercado_pago, '_blank', 'noopener') }
   }
 
@@ -69,9 +70,10 @@ export function TarjetaPago({ p }: { p: Pago }) {
     <Boton tipo={p.anotado ? 'principal' : ''} onClick={() => e.yo.ve_importes ? pagado() : hacer('pagado', { pago: p.id })}>Ya la pagué</Boton></article>
 
   const transfiere = c.tipo === 'transferencia'
-  const puede = p.enlace || (transfiere && p.importe != null && c.alias)
+  const pagina = !p.enlace && c.tipo === 'factura' && c.pagina, puede = p.enlace || pagina || (transfiere && p.importe != null && c.alias)
   return <article className="tarjeta" id={id}>
-    {titulo}{importe}
+    {titulo}{pagina && p.importe == null ? <p>El importe se ve al entrar a pagar.</p> : importe}
+    {pagina && c.cliente && <p className="destino">Número de cliente <strong>{c.cliente}</strong></p>}
     {transfiere && c.alias && <p className="destino">Para <strong>{c.titular ?? 'titular sin cargar'}</strong><br />Alias <strong>{c.alias}</strong></p>}
     {cobro}{subio}
     {salio && <div className="pregunta"><p><strong>¿Lo pagaste?</strong></p>
@@ -79,12 +81,13 @@ export function TarjetaPago({ p }: { p: Pago }) {
       <Boton onClick={() => marcarSalida(false)}>Todavía no</Boton></div>}
     {!salio && <>
       {puede && <><Boton tipo="principal" onClick={pagar}>Pagar</Boton>
-        <p className="ayuda">{p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
+        <p className="ayuda">{pagina ? `Se abre la página de ${c.nombre.toLowerCase()}. ${c.cliente ? 'Pegá el número, que ya queda copiado, revisá' : 'Revisá'} el importe y confirmá.` : p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
       {!puede && transfiere && !c.alias && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
       {!puede && !transfiere && <p className="ayuda">Se paga con el botón que llega en el correo.</p>}
       <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>Ya lo pagué</Boton>
       {c.permite_efectivo && <Boton onClick={() => pagado('efectivo')}>Pagué en efectivo</Boton>}
     </>}
+    {pagina && c.cliente && <div className="fila"><Boton tipo="chico" onClick={() => copiar(c.cliente!, 'Número')}>Copiar número</Boton></div>}
     {transfiere && <div className="fila">
       {c.alias && <Boton tipo="chico" onClick={() => copiar(c.alias!, 'Alias')}>Copiar alias</Boton>}
       {p.importe != null && <Boton tipo="chico" onClick={() => copiar(String(Math.round(p.importe!)), 'Importe')}>Copiar importe</Boton>}

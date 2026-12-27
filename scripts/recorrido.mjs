@@ -147,6 +147,8 @@ try {
   await pg.getByRole('button', { name: 'Eliminar este pago' }).click(); await toast(adm, 'se eliminó'); await b(adm, 'Volver a agregar Internet').click(); await toast(adm, 'volvió a la lista')
 
   // Notificación: se muestra, y el botón registra sin abrir la app
+  await sql(`update conceptos set pagina='https://pagos.ejemplo.com/luz', cliente='1234567' where id='luz'; update pagos set vence='2027-01-14', vence_estimado=false, avisa_desde='2027-01-10' where clave='luz:2027-01'`)
+  await ma.reload(); await b(ma, 'Pagos').click(); const luz = ma.locator('article', { hasText: 'El importe se ve al entrar a pagar' }); await luz.getByText('1234567').waitFor(); await revisar(ma); await foto(ma, 'mama-luz')
   const pagoLuz = (await sql(`select id from pagos where clave='luz:2027-01'`))[0].id
   await sql(`update pagos set importe=21000, importe_confirmado=true, vence='2027-01-10', vence_estimado=false where id='${pagoLuz}'; select privado.programar_pago('${pagoLuz}')`)
   const [t] = (await sql('select tareas_tomar() r'))[0].r.filter(x => x.entidad_id === pagoLuz && x.acciones.some(a => a.id === 'pagado'))

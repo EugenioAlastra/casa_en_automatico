@@ -36,7 +36,7 @@ function revisar() {
           f.id = m.getId(); f.concepto = concepto; f.dominio = dominio(m.getFrom());
           f.autentico = autentico(m.getHeader('Authentication-Results'), f.dominio);
           // Un correo sin importe ni vencimiento (publicidad, avisos) no es una factura.
-          if (f.importe || f.vence) facturas.push(f); else vistos.push(f.id);
+          if (f.importe || f.vence || f.dudoso) facturas.push(f); else vistos.push(f.id);
         });
       });
     });
@@ -101,9 +101,14 @@ function extraer(texto, html) {
     var a = m[3].length === 2 ? '20' + m[3] : m[3]; return a + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
   });
   f.vence = unico(fechas);
-  var enlaces = todos(String(html), /<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).filter(function (m) {
-    return /\bpag(ar|á|o|ue|ue)\b/i.test(m[2].replace(/<[^>]+>/g, ' ').replace(/&aacute;/gi, 'á')) || /alt\s*=\s*["'][^"']*\bpagar\b/i.test(m[2]);
-  }).map(function (m) { return m[1].replace(/&amp;/g, '&').trim(); });
+  // Texto de cada botón, o el de su imagen. Si hay varios medios de pago, el de la tarjeta.
+  var botones = todos(String(html), /<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi).map(function (m) {
+    var alt = todos(m[2], /(?:alt|title)\s*=\s*["']([^"']*)["']/gi).map(function (x) { return x[1]; }).join(' ');
+    var letras = (alt + ' ' + m[2].replace(/<[^>]+>/g, ' ')).replace(/&([a-z])acute;/gi, '$1').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&nbsp;|\s+/g, ' ');
+    return { url: m[1].replace(/&amp;/g, '&').trim(), texto: letras };
+  }).filter(function (b) { return /\bpag(ar|a|o|ue)\b/i.test(b.texto); });
+  var tarjeta = botones.filter(function (b) { return /\bpaga(r)? con (tu )?tarjeta/i.test(b.texto); });
+  var enlaces = (tarjeta.length ? tarjeta : botones).map(function (b) { return b.url; });
   f.enlace = unico(enlaces);
   var c = todos(t, /([\d.,]+)\s*(kwh|m3|m³)(?![a-z0-9])/gi).map(function (m) { var n = numero(m[1]); return n ? n + '|' + (/kwh/i.test(m[2]) ? 'kWh' : 'm³') : null; });
   var u = unico(c); if (u) { f.consumo = u.split('|')[0]; f.unidad = u.split('|')[1]; }
@@ -113,5 +118,14 @@ function extraer(texto, html) {
   }).filter(function (n) { return n >= 15 && n <= 100; });
   var d = unico(dias); if (d) f.dias = d;
   if (f.importe === undefined) f.importe = null;
+  var cuenta = unico(todos(t, /(?:n[°ºo.]*|n[uú]mero) de cuenta:? ?(\d{6,10})\b/gi).map(function (m) { return m[1]; })); if (cuenta) f.nic = cuenta;
+  // Recordatorio con una tabla (NIC, factura, vencimiento, período) y sin importe.
+  var h = String(html).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ');
+  var filas = /\bNIC\b.{0,120}Vencimiento/i.test(h) ? todos(h, /\b(\d{6,9}) (?:[A-Z0-9\/-]+ )?\d{6,12} (\d{2})\/(\d{2})\/(\d{4}) \d{1,2} ?- ?\d{4}\b/gi) : [];
+  if (filas.length) {
+    var fila = unico(filas.map(function (m) { return m[1] + '|' + m[4] + '-' + m[3] + '-' + m[2]; }));
+    f.nic = unico(filas.map(function (m) { return m[1]; })) || undefined; f.vence = fila && fila.split('|')[1];
+    if (!fila) f.dudoso = true; else if (f.importe === null && !/\$\s*\d/.test(t + h)) f.sin_importe = true;
+  } else if ((f.importe === null && v && v.length > 1) || (f.vence === null && fechas.length > 1)) f.dudoso = true; // hay datos, pero más de uno posible
   return f;
 }

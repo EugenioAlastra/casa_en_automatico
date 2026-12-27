@@ -37,6 +37,8 @@ function Pagos() {
         <p className="ayuda">Se repite todos los meses. {tipo === 'factura' ? 'Cuando llega la factura se avisa en el momento y vale la fecha que trae.' : 'Si vence en fin de semana o feriado, se avisa el día hábil anterior.'}</p></>
         : <p className="ayuda">{c?.id === 'patentes' ? 'Las fechas se cargan en «Agregar una patente».' : 'Se avisa cuando cargan la cisterna.'}</p>}
       {tipo === 'transferencia' && <><label>Alias o CBU<input name="alias" defaultValue={c?.alias ?? ''} autoCapitalize="characters" autoComplete="off" /></label><label>Titular<input name="titular" defaultValue={c?.titular ?? ''} autoComplete="off" /></label></>}
+      {tipo === 'factura' && <><label>Página donde se paga<input name="pagina" type="url" placeholder="https://" defaultValue={c?.pagina ?? ''} autoComplete="off" /></label>
+        <label>Número de cliente (NIC o número de cuenta)<input name="cliente" maxLength={40} defaultValue={c?.cliente ?? ''} autoComplete="off" /></label></>}
       {tipo !== 'factura' && <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c?.importe ?? ''} /></label>}
       {tipo !== 'factura' && <label>{tipo === 'presencial' ? 'Dónde se paga' : 'Se paga desde'}<input name="cuenta" defaultValue={c?.cuenta ?? (tipo === 'transferencia' ? 'Mercado Pago' : '')} /></label>}
       {mensual && tipo !== 'factura' && <label>Cuotas que faltan (vacío si no termina)<input name="cuotas" type="number" min="1" max="600" defaultValue={faltan ?? ''} /></label>}

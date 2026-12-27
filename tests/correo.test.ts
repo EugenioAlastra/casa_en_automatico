@@ -59,3 +59,23 @@ test('sensor: avisa, no duplica y al recuperarse crea el pago solo si se había 
   expect((await c.fila(`select 1 from pagos where concepto_id='camion'`)).length).toBe(1)
   expect((await s('baja')).mensaje).toBe('Recién se cargó')
 })
+test('recordatorio sin importe: vale el vencimiento y se paga en la página con el número', async () => {
+  const { c, sync, fac } = await armar('2027-01-10 11:00'); await c.hacer('admin', 'guardar_ajustes', { correo_luz: 'luz.ejemplo.com' })
+  const luz = (x: any = {}) => fac({ concepto: 'luz', dominio: 'luz.ejemplo.com', importe: null, enlace: null, consumo: undefined, unidad: undefined, vence: '2027-01-14', nic: '1234567', sin_importe: true, ...x })
+  expect((await sync([luz({ id: 'a' })])).resultado.a).toBe('revisar') // sin página cargada no hay dónde ver el importe
+  const g = (x: any) => c.hacer('admin', 'guardar_concepto', { id: 'luz', desde: 10, hasta: 13, ...x })
+  expect((await g({ pagina: 'http://malo' })).ok).toBe(false); expect((await g({ pagina: 'https://luz.ejemplo.com/', cliente: '1234567' })).ok).toBe(true)
+  expect((await c.hacer('mama', 'guardar_concepto', { id: 'luz', cliente: '9' })).ok).toBe(false)
+  expect((await sync([luz({ id: 'b', nic: '7654321' })])).resultado.b).toBe('ignorada'); expect((await sync([luz({ id: 'c', vence: '2026-12-14' })])).resultado.c).toBe('vieja')
+  expect((await sync([luz({ id: 'd' })])).resultado.d).toBe('cargada'); expect((await sync([luz({ id: 'e' })])).resultado.e).toBe('ya estaba')
+  const p = await c.pago('luz:2027-01'); expect(p).toMatchObject({ v: '2027-01-14', vence_estimado: false, importe: null, importe_confirmado: false })
+  expect((await c.avisos(`entidad_id='${p.id}' and p.nombre='Mamá'`))[0]).toMatchObject({ titulo: 'Luz', cuerpo: 'Importe a confirmar. Vence el jueves 14.' })
+  await c.hacer('mama', 'pagado', { pago: p.id, importe: 21000 }); expect(await c.pago('luz:2027-01')).toMatchObject({ estado: 'pagado', importe: '21000.00' })
+  expect((await sync([luz({ id: 'f' })])).resultado.f).toBe('ya estaba')
+})
+test('un botón desconocido nunca se muestra; si hay página oficial, la factura se carga igual', async () => {
+  const { c, sync, fac } = await armar('2027-01-28 10:00'); await c.hacer('admin', 'guardar_concepto', { id: 'gas', desde: 1, hasta: 5, pagina: 'https://gas.ejemplo.com/', cliente: '12345678' })
+  expect((await sync([fac({ nic: '12345678', enlace: 'https://otro.net/x' })])).resultado).toEqual({ m1: 'cargada' })
+  expect(await c.pago('gas:2027-02')).toMatchObject({ importe: '32500.50', enlace: null })
+  const a = await c.avisos(`clave like 'boton:%'`); expect(a.map(x => x.nombre)).toEqual(['Administrador']); expect(a[0].cuerpo).toContain('otro.net')
+})
