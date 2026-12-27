@@ -18,7 +18,7 @@ export async function casa(ahora: string) {
   const db = new PGlite(copia ? { loadDataDir: copia } : {})
   if (!copia) {
     await db.exec(PREPARAR)
-    for (const f of ['20261227000100_base', '20261227000200_acciones'])
+    for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables'])
       await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
     for (const q of Object.keys(NOMBRES)) {
       const r = await db.query<{ id: string }>(`insert into auth.users(email, email_confirmed_at) values ($1, now()) returning id`, [`${q}@ejemplo.com`])

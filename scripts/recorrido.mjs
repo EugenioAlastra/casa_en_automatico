@@ -15,7 +15,7 @@ let nav, codigo = 0
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(B + '/usuarios'); await fetch(W); break } catch { await new Promise(r => setTimeout(r, 250)) } }
   const us = await (await fetch(B + '/usuarios')).json()
-  nav = await chromium.launch()
+  nav = await chromium.launch({ channel: 'chromium' }) // el modo completo permite notificaciones
   const errores = []
   const entrar = async (q, disp = 'Pixel 7', guia = 3, extra = {}) => {
     const ctx = await nav.newContext({ ...devices[disp], defaultBrowserType: undefined, locale: 'es-AR', permissions: disp === 'Pixel 7' ? ['clipboard-read', 'clipboard-write'] : [], ...extra })
@@ -91,6 +91,22 @@ try {
   const [baja] = await Promise.all([ma.waitForEvent('download'), (async () => { await ma.getByText('Filtrar o descargar').click(); await b(ma, 'Descargar planilla (CSV)').click() })()]); assert.match(baja.suggestedFilename(), /\.csv$/)
   // Letra del celular al doble y modo oscuro
   const gr = await entrar('mama', 'Pixel 7', 3, { colorScheme: 'dark', viewport: { width: 360, height: 740 } }); await gr.addStyleTag({ content: 'html{font-size:150%}' }); await revisar(gr); await foto(gr, 'mama-oscuro-letra-grande', true)
+  // Notificación: se muestra, y el botón registra sin abrir la app
+  const pagoLuz = (await sql(`select id from pagos where clave='luz:2027-01'`))[0].id
+  await reloj('2027-01-08 09:00'); const [t] = (await sql('select tareas_tomar() r'))[0].r.filter(x => x.entidad_id === pagoLuz && x.acciones.some(a => a.id === 'pagado'))
+  const sw = ma.context().serviceWorkers()[0] ?? await ma.context().waitForEvent('serviceworker')
+  await ma.context().grantPermissions(['notifications', 'clipboard-read', 'clipboard-write'], { origin: W })
+  const msj = { titulo: t.titulo, cuerpo: t.cuerpo, acciones: [{ id: 'pagado', titulo: 'Ya lo pagué' }], tokens: [t.token], ver: 'pago:' + pagoLuz, etiqueta: 'x' }
+  const vistas = await sw.evaluate(async m => {
+    const ver = async () => (await self.registration.getNotifications()).map(n => [n.title, n.body, n.actions.map(a => a.title).join()])
+    const esperar = async ev => { const w = []; ev.waitUntil = p => w.push(p); self.dispatchEvent(ev); await Promise.all(w) }
+    await esperar(new PushEvent('push', { data: JSON.stringify(m) })); const a = await ver()
+    const [n] = await self.registration.getNotifications()
+    await esperar(new NotificationEvent('notificationclick', { notification: n, action: 'pagado' })); return [a, await ver()]
+  }, msj)
+  console.log('Notificación:', JSON.stringify(vistas))
+  assert.equal(vistas[0][0][0], 'Luz'); assert.equal(vistas[1][0][0], 'Listo')
+  assert.equal((await sql(`select estado from pagos where id='${pagoLuz}'`))[0].estado, 'pagado')
   // Instalable
   const cdp = await adm.context().newCDPSession(adm); const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors'); console.log('Instalación:', installabilityErrors)
   assert.deepEqual(installabilityErrors.filter(x => x.errorId !== 'in-incognito'), []); assert.deepEqual(errores, [])

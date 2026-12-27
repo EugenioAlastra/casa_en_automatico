@@ -78,3 +78,14 @@ test('una falla de la tarea diaria no queda en silencio', async () => {
   expect((await c.avisos(`tipo='falla'`)).map(x => x.nombre)).toEqual(['Administrador'])
   expect(await c.uno(`select ok, detalle from latidos where proceso='diaria'`)).toEqual({ ok: false, detalle: 'roto' })
 })
+test('los trasladables de la fuente se corren al lunes que corresponde', async () => {
+  const c = await casa('2027-01-04 09:00')
+  const t = async (d: string) => (await c.uno(`select privado.trasladar($1::date)::text r`, [d])).r
+  // 2026, ya oficial, confirma la regla; 2027 es lo que cargamos.
+  expect(await Promise.all(['2026-06-17', '2026-11-20', '2027-06-17', '2027-08-17', '2027-10-12', '2027-11-20', '2027-05-25'].map(t)))
+    .toEqual(['2026-06-15', '2026-11-23', '2027-06-21', '2027-08-16', '2027-10-11', '2027-11-20', '2027-05-25'])
+  const orig: Record<string, string> = { '2027-06-21': '2027-06-17', '2027-08-16': '2027-08-17', '2027-10-11': '2027-10-12' }
+  const lista = (await c.fila(`select fecha::text, nombre, 'trasladable' tipo from feriados where extract(year from fecha)=2027`)).map(x => ({ ...x, fecha: orig[x.fecha] ?? x.fecha }))
+  expect((await c.uno(`select tareas_feriados(2027, $1::jsonb) r`, [JSON.stringify(lista)])).r).toEqual({ ok: true, nuevos: null, faltan: null })
+  expect(await c.avisos(`tipo='feriados'`)).toEqual([])
+})
