@@ -10,7 +10,7 @@ var CLAVE = '__CLAVE__';
 function instalar() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('revisar').timeBased().everyHours(4).create();
-  PropertiesService.getScriptProperties().deleteProperty('ultima');
+  PropertiesService.getScriptProperties().deleteProperty('ultima').deleteProperty('vistos');
   revisar();
   Logger.log('Listo. Quedó instalado y ya hizo la primera lectura.');
 }
@@ -35,8 +35,10 @@ function revisar() {
           var f = extraer(m.getSubject() + '\n' + m.getPlainBody(), m.getBody());
           f.id = m.getId(); f.concepto = concepto; f.dominio = dominio(m.getFrom());
           f.autentico = autentico(m.getHeader('Authentication-Results'), f.dominio);
+          // Un correo viejo sin vencimiento claro ya no sirve.
+          if (!f.comprobante && !f.vence && !f.vencimientos && ahora - m.getDate().getTime() > 10 * 864e5) { vistos.push(f.id); return; }
           // Un correo sin importe ni vencimiento (publicidad, avisos) no es una factura.
-          if (f.importe || f.vence || f.dudoso) {
+          if (f.importe || f.vence || f.vencimientos || f.dudoso) {
             // Si trae dos facturas, van por separado y en orden.
             (f.vencimientos || [f.vence]).forEach(function (v, i) { var g = {}; for (var k in f) if (k !== 'vencimientos') g[k] = f[k]; g.vence = v; if (i) g.id = f.id + ':' + i; facturas.push(g); });
           } else vistos.push(f.id);
@@ -112,6 +114,8 @@ function extraer(texto, html) {
   }).filter(function (b) { return /\bpag(ar|a|o|ue)\b/i.test(b.texto); });
   var tarjeta = botones.filter(function (b) { return /\bpaga(r)? con (tu )?tarjeta/i.test(b.texto); });
   var enlaces = (tarjeta.length ? tarjeta : botones).map(function (b) { return b.url; });
+  // Botones que son solo una imagen: la página de pago con los datos de esta factura.
+  if (!enlaces.length) enlaces = todos(String(html), /href\s*=\s*["'](https:[^"']+\/ingreso\?[^"']+)["']/gi).map(function (m) { return m[1].replace(/&amp;/g, '&').trim(); });
   f.enlace = unico(enlaces);
   var c = todos(t, /([\d.,]+)\s*(kwh|m3|m³)(?![a-z0-9])/gi).map(function (m) { var n = numero(m[1]); return n ? n + '|' + (/kwh/i.test(m[2]) ? 'kWh' : 'm³') : null; });
   var u = unico(c); if (u) { f.consumo = u.split('|')[0]; f.unidad = u.split('|')[1]; }
@@ -122,6 +126,11 @@ function extraer(texto, html) {
   var d = unico(dias); if (d) f.dias = d;
   if (f.importe === undefined) f.importe = null;
   var cuenta = unico(todos(t, /(?:n[°ºo.]*|n[uú]mero) de cuenta:? ?(\d{6,10})\b/gi).map(function (m) { return m[1]; })); if (cuenta) f.nic = cuenta;
+  // Comprobante: "Tu pago a … fue aprobado".
+  if (!fechas.length && f.importe && /confirmamos tu pago|tu pago\b.{0,80}\baprobado/i.test(t)) {
+    f.comprobante = true;
+    f.fecha = unico(todos(t, /\bfecha\b[^\d]{0,20}(\d{2})\/(\d{2})\/(\d{4})/gi).map(function (m) { return m[3] + '-' + m[2] + '-' + m[1]; }));
+  }
   // Recordatorio con una tabla (NIC, factura, vencimiento, período) y sin importe.
   var h = String(html).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\s+/g, ' ');
   var filas = /\bNIC\b.{0,120}Vencimiento/i.test(h) ? todos(h, /\b(\d{6,9}) (?:[A-Z0-9\/-]+ )?\d{6,12} (\d{2})\/(\d{2})\/(\d{4}) \d{1,2} ?- ?\d{4}\b/gi) : [];

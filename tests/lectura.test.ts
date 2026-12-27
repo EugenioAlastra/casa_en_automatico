@@ -23,6 +23,13 @@ test('con varios medios de pago elige el de la tarjeta (datos inventados)', () =
   expect(gs.extraer(texto, b('m', '<img alt="Pagá con MODO">') + b('t', '<img alt="Pagá con tu tarjeta acá">'))).toEqual(espera)
   expect(gs.extraer(texto, b('m', '<img src="1.png">') + b('t', '<img src="2.png">')).enlace).toBeNull()
 })
+test('botón que es solo una imagen y comprobante (datos inventados)', () => {
+  const t = 'Vencimiento: 04/01/2027 Total a pagar: $ 54.321,55 Vence el 04/01/2027', a = (u: string) => `<a href="${u}"><img src="1.png"></a>`, u = 'https://pagos.ejemplo.com/ui/ingreso?x=1&p=2'
+  expect(gs.extraer(t, a('https://pagos.ejemplo.com/modo') + a(u.replace('&', '&amp;')) + a('https://pagos.ejemplo.com/pdf')).enlace).toBe(u)
+  expect(gs.extraer(t, a(u) + a(u + '3')).enlace).toBeNull()
+  const c = gs.extraer('"Confirmamos tu pago"\nHola, PERSONA Tu pago a EMPRESA/Zona fue aprobado. Monto $ 54321,55 1 cuota Tarjeta Visa Débito Fecha 02/01/2027 Código de operación abc_123 ¡Muchas gracias por tu compra!', '')
+  expect(c).toMatchObject({ comprobante: true, importe: 54321.55, fecha: '2027-01-02', vence: null }); expect(gs.extraer(t, '').comprobante).toBeUndefined()
+})
 test('días que cubre la factura', () => {
   expect(gs.extraer('Período facturado 01/12/2026 al 03/01/2027 Total a pagar $ 100,00', '').dias).toBe(34); expect(gs.extraer('Período 01/12/2026 al 03/12/2026', '').dias).toBeUndefined()
 })
@@ -44,4 +51,15 @@ test('lista escrita o dictada', () => {
   expect(leerProductos('jamón y queso', ['Jamón y queso']).length).toBe(1); expect(leerProductos(' , ')).toEqual([])
   expect(['Papel higiénico', 'Pan rallado', 'Tomate triturado', 'Papas fritas', 'Tapa de tarta', 'Pasta de dientes', 'Dulce de leche', 'Clavos'].map(rubroDe)).toEqual(['Limpieza', 'Almacén', 'Almacén', 'Almacén', 'Panadería', 'Perfumería', 'Almacén', 'Otros'])
   expect([esBasico('Sal'), esBasico('Aceite de oliva'), esBasico('Salsa')]).toEqual([true, true, false])
+})
+test('el script entero, con un Gmail simulado', () => {
+  const dia = 864e5, props: Record<string, string> = { vistos: '["viejo"]', ultima: String(Date.now()) }, envios: any[] = [], P: any = { getProperty: (k: string) => props[k] ?? null, setProperty: (k: string, v: string) => { props[k] = v; return P }, setProperties: (o: any) => { Object.assign(props, o); return P }, deleteProperty: (k: string) => { delete props[k]; return P } }
+  const m = (id: string, de: string, asunto: string, cuerpo: string, html = '', hace = 1) => ({ getId: () => id, getSubject: () => asunto, getPlainBody: () => cuerpo, getBody: () => html, getFrom: () => `Empresa <avisos@${de}>`, getDate: () => new Date(Date.now() - hace * dia), getHeader: () => `dmarc=pass header.from=${de}` })
+  const g = 'gas.ejemplo.com', l = 'luz.ejemplo.com', fila = (v: string) => `<tr><td>1234567</td><td></td><td>12345678</td><td>${v}</td><td>01-2027</td></tr>`, tabla = `<table><tr><td>NIC</td><td>Vencimiento</td></tr>${fila('10/02/2027')}${fila('10/01/2027')}</table>`
+  const casilla: any = { [g]: [m('viejo', g, 'Factura', 'Total a pagar: $ 100,50 Vence el 04/01/2027', '<a href="https://x.gas.ejemplo.com/ui/ingreso?a=1"><img></a>'), m('anterior', g, 'Factura', 'Total a pagar: $ 90,00', '', 30), m('pago', g, 'Confirmamos tu pago', 'Monto $ 100,50 Fecha 02/01/2027'), m('promo', g, 'Novedades', 'Hola')], [l]: [m('luz', l, 'Recordatorio', 'facturas', tabla)] }
+  const G: any = { ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyHours: () => ({ create: () => 0 }) }) }) }, PropertiesService: { getScriptProperties: () => P }, Logger: { log: () => 0 }, MailApp: { sendEmail: (...a: any[]) => { throw new Error('mandó un correo: ' + a) } }, Session: {},
+    GmailApp: { search: (q: string) => [{ getMessages: () => casilla[q.includes(g) ? g : l] }] }, UrlFetchApp: { fetch: (_: string, o: any) => { const d = JSON.parse(o.payload); envios.push(d); return { getResponseCode: () => 200, getContentText: () => JSON.stringify(d.p_facturas ? { resultado: {} } : { remitentes: { gas: g, luz: l }, correos: [], cron_ok: true, seguido: true }) } } } }
+  const s = new Function(...Object.keys(G), readFileSync(new URL('../gmail/correo.gs', import.meta.url), 'utf8') + '; return { instalar, revisar }')(...Object.values(G)); s.instalar()
+  expect(envios[1].p_facturas.map((f: any) => [f.id, f.vence, f.importe, f.enlace, !!f.comprobante])).toEqual([['viejo', '2027-01-04', 100.5, 'https://x.gas.ejemplo.com/ui/ingreso?a=1', false], ['pago', null, 100.5, null, true], ['luz', '2027-01-10', null, null, false], ['luz:1', '2027-02-10', null, null, false]])
+  s.revisar(); expect(envios[3].p_facturas).toEqual([]); expect(JSON.parse(props.vistos).sort()).toEqual(['anterior', 'luz', 'pago', 'promo', 'viejo'])
 })

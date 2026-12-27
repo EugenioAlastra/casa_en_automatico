@@ -91,3 +91,14 @@ test('un correo con dos facturas: avisa por la primera y la segunda espera a sus
   await c.reloj('2027-03-01 00:10'); await c.db.exec('select privado.diaria()'); expect((await c.db.query(`select 1 from pagos where concepto_id='luz' and periodo='2027-04-01'`)).rows.length).toBe(1)
   expect((await c.hacer('mama', 'pagado', { pago: a.id })).ok).toBe(true)
 })
+test('el comprobante marca el pago solo si coincide todo', async () => {
+  const { c, sync, fac } = await armar('2027-01-28 10:00'); await sync([fac()])
+  const v = async (id: string, x: any = {}) => (await sync([{ id, concepto: 'gas', dominio: 'gas.ejemplo.com', autentico: true, comprobante: true, importe: 32500.5, vence: null, fecha: '2027-01-30', ...x }])).resultado[id]
+  await c.reloj('2027-01-30 18:00')
+  for (const [i, x] of [{ importe: 32500 }, { importe: null }, { fecha: null }, { fecha: '2027-02-15' }, { fecha: 'ayer' }].entries()) expect(await v('n' + i, x)).toBe('sin coincidencia')
+  expect(await v('f', { autentico: false })).toBe('ignorada'); expect(await v('g', { dominio: 'otro.com' })).toBe('ignorada'); expect((await c.pago('gas:2027-02')).estado).toBe('pendiente')
+  expect(await v('ok')).toBe('pagada'); const p = await c.pago('gas:2027-02'); expect(p).toMatchObject({ estado: 'pagado', pagado_por: null, importe: '32500.50' })
+  expect((await c.avisos(`entidad_id='${p.id}' and a.estado='pendiente'`)).length).toBe(0); expect((await c.avisos(`tipo='revision' and clave like 'correo:%'`)).length).toBe(0)
+  expect(await v('ok2')).toBe('sin coincidencia'); const r = await c.hacer('mama', 'pagado', { pago: p.id }); expect(r.ok).toBe(false); expect(r.mensaje).toContain('el comprobante del correo')
+  const h = await c.uno(`select id from historial where accion='pagado' and entidad_id='${p.id}'`); expect((await c.hacer('admin', 'deshacer', { historial_id: h.id })).ok).toBe(true); expect((await c.pago('gas:2027-02')).estado).toBe('pendiente')
+})

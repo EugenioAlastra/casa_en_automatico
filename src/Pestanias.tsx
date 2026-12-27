@@ -66,7 +66,7 @@ export function Pagos() {
   const sinImporte = pen.filter(p => p.importe == null && diasEntre(e.hoy, p.vence) <= 31).length
   const cerca = pen.filter(p => diasEntre(e.hoy, p.vence) <= 7), lejos = pen.filter(p => !cerca.includes(p))
   const fila = (p: Pago) => <li key={p.id}><span>{concepto(p.concepto_id).nombre}{ve && ` · ${pesos(p.importe)}`}</span>
-    <small>{p.estado === 'pagado' ? `${nombre(p.pagado_por)}, ${momentoTxt(p.pagado_en!)}` : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small></li>
+    <small>{p.estado === 'pagado' ? `${p.pagado_por ? nombre(p.pagado_por) : 'Confirmado por correo'}, ${momentoTxt(p.pagado_en!)}` : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</small></li>
   return <>
     <h2 className="seccion">Pendientes</h2>
     {!cerca.length && <p className="ayuda">No hay pagos para esta semana.</p>}
