@@ -1,0 +1,64 @@
+import { useState, type FormEvent } from 'react'
+import { Boton, useCasa } from './casa'
+import { cuandoVence, fechaTxt, leerImporte, momentoTxt } from './util'
+
+type V = Record<string, string | boolean | null>
+/** Lee el formulario entero: los interruptores van como sí/no y los importes como número. */
+const leerForm = (ev: FormEvent<HTMLFormElement>, importes: string[] = []) => {
+  ev.preventDefault(); const f = ev.currentTarget, v: V = {}
+  for (const i of f.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]')) v[i.name] = i instanceof HTMLInputElement && i.type === 'checkbox' ? i.checked : i.value || null
+  for (const k of importes) if (v[k]) { const n = leerImporte(String(v[k])); if (n == null) { alert('No entendí el importe. Escribilo así: 32500'); return null } v[k] = String(n) }
+  return v
+}
+const Si = ({ n, t, v }: { n: string; t: string; v?: boolean }) => <label className="si"><input type="checkbox" name={n} defaultChecked={v} /> {t}</label>
+
+export function Config({ abrir }: { abrir: string }) {
+  const { e, hacer, concepto, nombre } = useCasa(); const a = e.admin!
+  const [pago, setPago] = useState('')
+  const facturas = e.pagos.filter(p => p.estado === 'pendiente' && concepto(p.concepto_id).tipo !== 'transferencia')
+  const p = facturas.find(x => x.id === pago) ?? facturas.find(x => concepto(x.concepto_id).tipo === 'factura' && x.importe == null) ?? facturas[0]
+  const enviar = (accion: string, extra: V = {}, importes: string[] = []) => (ev: FormEvent<HTMLFormElement>) => { const v = leerForm(ev, importes); if (v) void hacer(accion, { ...v, ...extra }) }
+  return <>
+    <details className="tarjeta" open={abrir === 'factura'}><summary>Cargar una factura o importe</summary>
+      {p ? <form key={p.id} onSubmit={enviar('cargar_factura', { pago: p.id }, ['importe', 'consumo'])}>
+        <label>Pago<select value={p.id} onChange={ev => setPago(ev.target.value)}>{facturas.map(x => <option key={x.id} value={x.id}>{concepto(x.concepto_id).nombre} · {cuandoVence(x.vence, x.vence_estimado, e.hoy)}</option>)}</select></label>
+        <label>Importe<input name="importe" inputMode="decimal" defaultValue={p.importe ?? ''} /></label>
+        <label>Vence el<input name="vence" type="date" defaultValue={p.vence_estimado ? '' : p.vence} /></label>
+        {concepto(p.concepto_id).tipo === 'factura' && <><label>Enlace del botón de pago<input name="enlace" type="url" placeholder="https://" defaultValue={p.enlace ?? ''} /></label>
+          <label>Consumo (opcional)<input name="consumo" inputMode="decimal" defaultValue={p.consumo ?? ''} /></label>
+          <label>Unidad<select name="consumo_unidad" defaultValue={p.consumo_unidad ?? (p.concepto_id === 'luz' ? 'kWh' : 'm³')}><option>kWh</option><option>m³</option></select></label></>}
+        <button className="boton principal">Guardar</button></form> : <p>No hay pagos pendientes.</p>}</details>
+
+    <details className="tarjeta"><summary>Agregar una patente</summary><form onSubmit={enviar('agregar_patente', {}, ['importe'])}>
+      <label>Vence el<input name="vence" type="date" required min={e.hoy} /></label><label>Importe (opcional)<input name="importe" inputMode="decimal" /></label>
+      <button className="boton principal">Agregar</button></form></details>
+
+    <details className="tarjeta"><summary>Personas y permisos</summary>{e.personas.map(x => <form key={x.id} className="bloque" onSubmit={enviar('guardar_persona', { id: x.id })}>
+      <h3>{x.nombre}</h3><p className="ayuda">{x.entro ? 'Ya entró' : 'Todavía no entró'} · {x.dispositivos ? `avisos en ${x.dispositivos} ${x.dispositivos === 1 ? 'dispositivo' : 'dispositivos'}` : 'sin avisos activados'} · {a.toques?.[x.id] ?? 0} toques este mes</p>
+      <label>Nombre<input name="nombre" defaultValue={x.nombre} required /></label><label>Cuenta de Google<input name="email" type="email" defaultValue={x.email ?? ''} /></label>
+      <Si n="vista_simple" t="Vista simple (letra y botones grandes)" v={x.vista_simple} /><Si n="ve_importes" t="Ve importes y datos de pago" v={x.ve_importes} />
+      <Si n="avisa_bidones" t="Avisos para sacar los bidones" v={x.avisa_bidones} /><Si n="avisa_patentes" t="Avisos de patentes" v={x.avisa_patentes} /><Si n="activo" t="Puede entrar" v={x.activo} />
+      <button className="boton">Guardar</button><Boton tipo="texto" onClick={() => hacer('aviso_prueba', { persona: x.id })}>Enviar aviso de prueba</Boton></form>)}</details>
+
+    <details className="tarjeta"><summary>Pagos: alias, importes y responsables</summary>{e.conceptos.map(c => <form key={c.id + c.importe} className="bloque" onSubmit={enviar('guardar_concepto', { id: c.id }, ['importe'])}>
+      <h3>{c.nombre}</h3>
+      <label>Alias o CBU<input name="alias" defaultValue={c.alias ?? ''} autoCapitalize="characters" autoComplete="off" /></label><label>Titular<input name="titular" defaultValue={c.titular ?? ''} autoComplete="off" /></label>
+      <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c.importe ?? ''} /></label>
+      {c.mensual && <label>Día en que vence<input name="dia_vence" type="number" min="1" max="28" defaultValue={c.dia_vence} /></label>}
+      <label>Se paga desde<input name="cuenta" defaultValue={c.cuenta ?? ''} /></label>
+      <label>Responsable<select name="responsable" defaultValue={c.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+      <Si n="permite_efectivo" t="Se puede pagar en efectivo" v={c.permite_efectivo} /><button className="boton">Guardar</button></form>)}</details>
+
+    <details className="tarjeta"><summary>Camión de agua y Mercado Pago</summary><form onSubmit={enviar('guardar_config')}>
+      <label>Teléfono del aguatero (con código de país: 549…)<input name="telefono_aguatero" type="tel" defaultValue={a.config.telefono_aguatero ?? ''} /></label>
+      <label>Mensaje<textarea name="mensaje_aguatero" rows={4} defaultValue={a.config.mensaje_aguatero ?? ''} /></label>
+      <label>Quién lo pide<select name="responsable_cisterna" defaultValue={a.config.responsable_cisterna}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+      <label>Enlace para abrir Mercado Pago<input name="url_mercado_pago" type="url" required defaultValue={a.config.url_mercado_pago} /></label><button className="boton principal">Guardar</button></form></details>
+
+    <details className="tarjeta"><summary>Cómo está funcionando</summary>
+      <ul className="lista">{a.latidos?.map(l => <li key={l.proceso}><span className={l.ok ? '' : 'urgente'}>{({ cada_hora: 'Revisión de avisos', diaria: 'Preparación diaria' } as Record<string, string>)[l.proceso] ?? l.proceso}: {l.ok ? 'bien' : 'con problemas'}</span><small>{l.ultimo && momentoTxt(l.ultimo)}{l.detalle && ` · ${l.detalle}`}</small></li>) ?? <li>Todavía no corrió ninguna tarea.</li>}</ul>
+      <h3>Avisos</h3><ul className="lista">{a.avisos.map(x => <li key={x.id}><span>{x.titulo} · {nombre(x.para)}</span><small>{momentoTxt(x.momento)} · {x.respondido_en ? 'respondido' : x.abierto_en ? 'abierto' : ({ pendiente: 'programado', enviando: 'saliendo', enviado: 'enviado', fallo: 'no se pudo entregar' } as Record<string, string>)[x.estado]}{x.error && ` · ${x.error}`}</small></li>)}</ul></details>
+
+    <details className="tarjeta"><summary>Feriados</summary><p className="ayuda">Se revisan solos todos los lunes.</p><ul className="lista">{a.feriados?.map(f => <li key={f.fecha}><span>{fechaTxt(f.fecha)} de {f.fecha.slice(0, 4)}</span><small>{f.nombre}</small></li>)}</ul></details>
+  </>
+}

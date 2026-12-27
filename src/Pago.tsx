@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { guardar, leer, toque, type Concepto, type Pago } from './api'
+import { Boton, useCasa } from './casa'
+import { cuandoVence, diasEntre, frasePago, leerImporte, pesos } from './util'
+
+export function PedirImporte({ titulo, inicial, boton, omitir, listo }: { titulo: string; inicial?: number | null; boton: string; omitir?: string; listo: (n: number | null) => unknown }) {
+  const { hoja } = useCasa()
+  const [t, setT] = useState(inicial != null ? String(Math.round(inicial)) : '')
+  const n = leerImporte(t)
+  return <form onSubmit={ev => { ev.preventDefault(); if (n) { hoja(null); void listo(n) } }}>
+    <h2>{titulo}</h2>
+    <label>Importe en pesos<input inputMode="decimal" autoFocus value={t} onChange={ev => setT(ev.target.value)} /></label>
+    <p className="grande" aria-live="polite">{n ? pesos(n) : t ? 'Escribí solo números' : ' '}</p>
+    <button className="boton principal" disabled={!n}>{boton}</button>
+    {omitir && <Boton onClick={() => { hoja(null); return listo(null) }}>{omitir}</Boton>}
+    <Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton>
+  </form>
+}
+
+export function TarjetaPago({ p }: { p: Pago }) {
+  const casa = useCasa(); const { e, hacer, avisar, hoja } = casa
+  const c: Concepto = casa.concepto(p.concepto_id)
+  const [salio, setSalio] = useState(() => leer<Record<string, string>>('salio', {})[p.id] === e.hoy)
+  const marcarSalida = (v: boolean) => { const s = leer<Record<string, string>>('salio', {}); if (v) s[p.id] = e.hoy; else delete s[p.id]; guardar('salio', s); setSalio(v) }
+  const faltan = diasEntre(e.hoy, p.vence)
+  const urgente = faltan <= 0 && !p.vence_estimado && c.id !== 'camion'
+  const sube = p.importe && p.importe_anterior ? Math.round((p.importe / p.importe_anterior - 1) * 100) : 0
+
+  const copiar = async (texto: string, que: string) => {
+    try { await navigator.clipboard.writeText(texto); avisar(`${que} copiado`); return true }
+    catch { hoja(<><h2>Copialo a mano</h2><p className="copiable">{texto}</p><Boton onClick={() => hoja(null)}>Volver</Boton></>); return false }
+  }
+  const pagado = (accion = 'pagado') => {
+    const fin = async (n: number | null) => { const r = await hacer(accion, n ? { pago: p.id, importe: n } : { pago: p.id }); if (r.ok) marcarSalida(false) }
+    if (p.importe == null) hoja(<PedirImporte titulo="¿Cuánto fue?" boton="Guardar" omitir="No me acuerdo" listo={fin} />)
+    else return fin(null)
+  }
+  const cambiar = () => hoja(<PedirImporte titulo={`Importe nuevo: ${c.nombre}`} inicial={p.importe} boton="Guardar" listo={n => hacer('cambiar_importe', { concepto: c.id, importe: n })} />)
+  const pagar = async () => {
+    toque('pagar'); void hacer('abrio_pago', { pago: p.id })
+    if (p.enlace) { marcarSalida(true); window.open(p.enlace, '_blank', 'noopener'); return }
+    if (await copiar(frasePago(p.importe!, c.alias!), 'Texto')) { marcarSalida(true); window.open(e.url_mercado_pago, '_blank', 'noopener') }
+  }
+
+  const titulo = <header><h2>{c.nombre}</h2><p className={urgente ? 'urgente' : ''}>{c.id === 'camion' ? 'Ya cargaron la cisterna' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header>
+  const importe = <p className={p.importe == null ? 'importe falta' : 'importe'}>{pesos(p.importe)}{p.importe != null && !p.importe_confirmado && <small> a confirmar</small>}</p>
+  const subio = sube > 15 && <p className="urgente">Subió {sube} % desde la última vez.</p>
+  const cobro = c.cobro_cambio && <p className="alerta"><strong>Atención:</strong> {c.cobro_cambio} Revisá bien antes de pagar.</p>
+  const id = `pago:${p.id}`
+
+  if (c.tipo === 'debito') {
+    const paso = faltan < 0
+    return <article className="tarjeta" id={id}>
+      <header><h2>{c.nombre}</h2><p>{paso ? `Se debitaba el ${cuandoVence(p.vence, false, e.hoy).replace(/^Venció el /, '')}` : `Se debita sola. ${cuandoVence(p.vence, false, e.hoy).replace('Vence', 'Es')}`}</p></header>
+      {importe}
+      {paso ? <><p>¿Se debitó la cuota?</p>
+        <Boton tipo="principal" onClick={() => hacer('debito_si', { pago: p.id })}>Sí, se debitó</Boton>
+        <Boton onClick={() => hacer('debito_no', { pago: p.id })}>No</Boton></>
+      : p.saldo_ok_en ? <p>Hay saldo en la cuenta del {c.cuenta}.</p>
+      : <><p>Fijate que haya saldo en la cuenta del {c.cuenta}.</p><Boton tipo="principal" onClick={() => hacer('hay_saldo', { pago: p.id })}>Hay saldo</Boton></>}
+    </article>
+  }
+  if (c.tipo === 'aprobacion') return <article className="tarjeta" id={id}>{titulo}{importe}
+    <p>Hay que entrar a {c.cuenta} y aprobar la cuota.</p>
+    <Boton tipo="principal" onClick={() => pagado()}>Ya la aprobé</Boton></article>
+  if (c.tipo === 'presencial') return <article className="tarjeta" id={id}>{titulo}{e.yo.ve_importes && importe}
+    <p>Se paga en persona en {c.cuenta ?? 'la Bolsa de Comercio'}, con efectivo o Mercado Pago.{p.anotado && ` Va ${casa.nombre(p.anotado)}.`}</p>
+    {!p.anotado && <Boton tipo="principal" onClick={() => hacer('voy_yo', { pago: p.id })}>Voy yo</Boton>}
+    <Boton tipo={p.anotado ? 'principal' : ''} onClick={() => e.yo.ve_importes ? pagado() : hacer('pagado', { pago: p.id })}>Ya la pagué</Boton></article>
+
+  const transfiere = c.tipo === 'transferencia'
+  const puede = p.enlace || (transfiere && p.importe != null && c.alias)
+  return <article className="tarjeta" id={id}>
+    {titulo}{importe}
+    {transfiere && c.alias && <p className="destino">Para <strong>{c.titular ?? 'titular sin cargar'}</strong><br />Alias <strong>{c.alias}</strong></p>}
+    {cobro}{subio}
+    {salio && <div className="pregunta"><p><strong>¿Lo pagaste?</strong></p>
+      <Boton tipo="principal" onClick={() => pagado()}>Sí, lo pagué</Boton>
+      <Boton onClick={() => marcarSalida(false)}>Todavía no</Boton></div>}
+    {!salio && <>
+      {puede && <><Boton tipo="principal" onClick={pagar}>Pagar</Boton>
+        <p className="ayuda">{p.enlace ? 'Se abre la página de pago. Revisá el importe y confirmá.' : 'Se abre Mercado Pago. Pegá el texto, revisá el nombre y el importe, y confirmá.'}</p></>}
+      {!puede && transfiere && !c.alias && <p className="ayuda">Falta cargar el alias. Lo carga {casa.nombre(e.personas[0]?.id)} en la configuración.</p>}
+      {!puede && !transfiere && <p className="ayuda">Se paga con el botón que llega en el correo.</p>}
+      <Boton tipo={puede ? '' : 'principal'} onClick={() => pagado()}>Ya lo pagué</Boton>
+      {c.permite_efectivo && <Boton onClick={() => pagado('efectivo')}>Pagué en efectivo</Boton>}
+    </>}
+    {transfiere && <div className="fila">
+      {c.alias && <Boton tipo="chico" onClick={() => copiar(c.alias!, 'Alias')}>Copiar alias</Boton>}
+      {p.importe != null && <Boton tipo="chico" onClick={() => copiar(String(Math.round(p.importe!)), 'Importe')}>Copiar importe</Boton>}
+      <Boton tipo="chico" onClick={cambiar}>{p.importe == null ? 'Poner el importe' : 'Cambió el importe'}</Boton></div>}
+  </article>
+}
