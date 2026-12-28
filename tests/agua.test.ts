@@ -8,9 +8,9 @@ test('bidones: recorrido completo con quién y cuándo', async () => {
   expect((await c.hacer('hermana', 'se_acabo')).mensaje).toContain('Papá (lunes 4, 19:40)')
   await c.reloj('2027-01-05 00:00'); await c.db.exec('select privado.cada_hora()')
   const a = await c.avisos(`entidad='reparto'`)
-  expect([...new Set(a.map(x => x.cuando))]).toEqual(['2027-01-06 07:00', '2027-01-06 08:00'])
+  expect([...new Set(a.map(x => x.cuando))]).toEqual(['2027-01-06 07:00', '2027-01-06 09:00'])
   expect(a.some(x => x.nombre === 'Mamá')).toBe(false)
-  expect(a.filter(x => x.cuando.endsWith('08:00')).map(x => x.nombre)).toEqual(['Administrador'])
+  expect(a.filter(x => x.cuando.endsWith('09:00')).map(x => x.nombre)).toEqual(['Administrador'])
   await c.reloj('2027-01-06 07:15')
   expect((await c.hacer('admin', 'ya_saque')).ok).toBe(true)
   expect(await c.avisos(`entidad='reparto'`)).toEqual([])
@@ -44,10 +44,10 @@ test('no pasó: no toca los pagos y vuelve para el siguiente reparto', async () 
 test('bidones: sin que nadie avise no molesta; si se avisa, a las 07:00 del día del reparto', async () => {
   const c = await casa('2027-01-06 00:10'), hoy = async () => (await c.avisos(`entidad='reparto'`)).map(x => x.cuando)
   await c.db.exec('select privado.cada_hora()'); expect(await hoy()).toEqual([])
-  await c.hacer('papa', 'se_acabo'); expect([...new Set(await hoy())]).toEqual(['2027-01-06 07:00', '2027-01-06 08:00']); expect((await c.avisos(`entidad='reparto'`))[0].acciones.map((x: any) => x.id)).toEqual(['ya_saque'])
-  // Avisado a las 07:20 del mismo día: sale en el momento. Después de las 08:00 queda para el sábado.
-  const d = await casa('2027-01-06 07:20'); await d.hacer('papa', 'se_acabo'); expect((await d.avisos(`entidad='reparto'`))[0].cuando).toBe('2027-01-06 07:20')
-  const s = await casa('2027-01-06 08:30'); await s.hacer('papa', 'se_acabo'); expect(await s.avisos(`entidad='reparto'`)).toEqual([])
+  await c.hacer('papa', 'se_acabo'); expect([...new Set(await hoy())]).toEqual(['2027-01-06 07:00', '2027-01-06 09:00']); expect((await c.avisos(`entidad='reparto'`))[0].acciones.map((x: any) => x.id)).toEqual(['ya_saque'])
+  // Avisado a las 08:20 del mismo día: sale en el momento. Después de las 09:00 queda para el sábado.
+  const d = await casa('2027-01-06 08:20'); await d.hacer('papa', 'se_acabo'); expect((await d.avisos(`entidad='reparto'`))[0].cuando).toBe('2027-01-06 08:20')
+  const s = await casa('2027-01-06 09:10'); await s.hacer('papa', 'se_acabo'); expect(await s.avisos(`entidad='reparto'`)).toEqual([])
   await s.reloj('2027-01-09 00:00'); await s.db.exec('select privado.cada_hora()'); expect((await s.avisos(`entidad='reparto'`))[0].cuando).toBe('2027-01-09 07:00')
 })
 test('cisterna: avisa ya, a las 3 horas al administrador, y crea un solo pago', async () => {

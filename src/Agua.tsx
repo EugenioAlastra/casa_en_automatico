@@ -16,7 +16,7 @@ export function TarjetaBidones() {
     <Boton tipo="principal" onClick={() => hacer('ya_cambiaron')}>Ya los cambiaron</Boton>
     <Boton onClick={() => hacer('no_paso')}>No pasó</Boton></article>
   if (t) return <article className="tarjeta" id={`tanda:${t.id}`}>
-    <header><h2>Sacar los bidones</h2><p>Para el {diaTxt(t.fecha_prevista > e.proximo_reparto ? t.fecha_prevista : e.proximo_reparto)}, antes de las 8</p></header>
+    <header><h2>Sacar los bidones</h2><p>Para el {diaTxt(t.fecha_prevista > e.proximo_reparto ? t.fecha_prevista : e.proximo_reparto)}, antes de las 9</p></header>
     <p>{nombre(t.acabo_por)} avisó que se acabó el agua.</p>
     <Boton tipo="principal" onClick={() => hacer('ya_saque')}>Ya los saqué</Boton></article>
   return null

@@ -23,7 +23,7 @@ export function agenda(e: Estado): { cosas: Cosa[]; despues: Cosa[]; luego: Pago
     cosas.push({ clave: p.id, dia, titulo: `${c.tipo === 'aprobacion' ? 'Aprobar' : c.tipo === 'debito' ? ya ? 'Confirmar débito' : 'Revisar saldo' : 'Pagar'}: ${c.nombre}${plata}`, urgente: ya ? v : undefined, nota: [ya ? '' : c.tipo === 'debito' ? v.replace('Vence', 'Se debita') : v, quien(responsable)].filter(Boolean).join(' · '), ir: 'pagos', pago: toca && dia === hoy ? p : undefined })
     if (p.vence > dia && p.vence <= fin && !p.vence_estimado) cosas.push({ clave: 'v' + p.id, dia: p.vence, titulo: `${c.tipo === 'debito' ? 'Se debita' : 'Último día'}: ${c.nombre}`, nota: c.tipo === 'debito' ? 'Se cobra solo' : quien(responsable), ir: 'pagos' })
   }
-  // Bidones: solo si alguien avisó que hay que sacarlos, el día que pasa el repartidor y antes de las 08:00.
+  // Bidones: solo si alguien avisó que hay que sacarlos, el día que pasa el repartidor y antes de las 09:00.
   const t = e.tandas.find(x => x.estado !== 'cambiados')
   if (t?.estado === 'afuera') cosas.push({ clave: t.id, dia: mayor(hoy, t.fecha_prevista), titulo: 'Bidones afuera', bidones: true })
   else if (t) cosas.push({ clave: t.id, dia: mayor(e.proximo_reparto, t.fecha_prevista), hora: '07:00', titulo: 'Sacar los bidones', bidones: true })

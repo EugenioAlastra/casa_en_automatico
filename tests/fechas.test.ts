@@ -13,8 +13,8 @@ test('feriados y fines de semana adelantan al día hábil anterior', async () =>
 test('el reparto es miércoles y sábado, y saltea feriados', async () => {
   const c = await casa('2027-03-23 10:00')
   expect(await f(c, `privado.reparto_util()`)).toBe('2027-03-27') // miércoles 24 es feriado
-  await c.reloj('2027-01-06 07:30'); expect(await f(c, `privado.reparto_util()`)).toBe('2027-01-06')
-  await c.reloj('2027-01-06 08:30'); expect(await f(c, `privado.reparto_util()`)).toBe('2027-01-09')
+  await c.reloj('2027-01-06 08:30'); expect(await f(c, `privado.reparto_util()`)).toBe('2027-01-06')
+  await c.reloj('2027-01-06 09:10'); expect(await f(c, `privado.reparto_util()`)).toBe('2027-01-09')
   await c.reloj('2027-12-24 10:00'); expect(await f(c, `privado.reparto_util()`)).toBe('2027-12-29') // sábado 25 es feriado
 })
 test('genera el mes y el siguiente una sola vez, también en diciembre', async () => {
