@@ -84,11 +84,27 @@ test('listas con fecha: cada una se compra por separado y aparece en su día', a
   for (const f of ['2027-01-05', 'x', '2031-01-01']) { expect((await c.hacer('papa', 'agregar_compra', { ...it('Sal'), lista: f })).ok).toBe(false); expect((await c.hacer('papa', 'mover_compra', { items: [], lista: f })).ok).toBe(false) }
   const id = async (n: string, l: string | null) => (await lista(c)).items.find((x: any) => x.nombre === n && x.lista === l).id
   expect((await c.hacer('mama', 'mover_compra', { items: [await id('Pan', null)], lista: '2027-01-09' })).mensaje).toBe('Ya está en la otra lista: pan')
-  expect((await c.hacer('mama', 'mover_compra', { items: [await id('Leche', null), await id('Yerba', null)], lista: '2027-01-08' })).mensaje).toBe('Listo, 2 productos para el viernes 8')
+  expect((await c.hacer('mama', 'mover_compra', { items: [await id('Leche', null), await id('Yerba', null)], lista: '2027-01-08' })).mensaje).toBe('Listo, 2 productos a la lista del viernes 8')
   const ag = agenda(await c.estado('mama')).cosas.filter(x => x.clave.startsWith('lista:')); expect(ag.map(x => [x.dia, x.titulo, x.nota])).toEqual([['2027-01-08', 'Comprar · 2 productos', 'Leche, Yerba'], ['2027-01-09', 'Comprar · 2 productos', 'Carne, Pan']])
   const r = await c.hacer('papa', 'compra_hecha', { lista: '2027-01-08', faltaron: [await id('Yerba', '2027-01-08')] }); expect(r.ok).toBe(true)
   expect(await ver()).toEqual(['- Pan', '- Yerba', '2027-01-09 Carne', '2027-01-09 Pan']); expect((await lista(c)).hecha).toBe(false) // la compra semanal sigue pendiente
   expect((await c.hacer('papa', 'deshacer', { historial_id: r.historial_id })).ok).toBe(true); expect(await ver()).toContain('2027-01-08 Leche')
   await c.hacer('papa', 'compra_hecha', { lista: '' }); expect((await ver()).filter((x: string) => x.startsWith('-'))).toEqual([]); expect((await lista(c)).hecha).toBe(true)
-  await c.reloj('2027-01-10 10:00'); expect(agenda(await c.estado('papa')).cosas.find(x => x.clave === 'lista:2027-01-09')).toMatchObject({ dia: '2027-01-10', urgente: 'Era para el sábado 9' })
+  await c.reloj('2027-01-10 10:00'); expect(agenda(await c.estado('papa')).cosas.find(x => x.limite === '2027-01-09')).toMatchObject({ dia: '2027-01-10', urgente: 'Era para el sábado 9' })
+})
+test('listas con nombre: dos el mismo día, cambiarles el día y mover o crear desde un producto', async () => {
+  const c = await casa('2027-01-06 10:00'), nueva = (lista_nombre: string, lista_fecha: string) => ({ lista: 'nueva', lista_nombre, lista_fecha })
+  const ver = async () => { const l = await lista(c); return l.items.map((i: any) => { const x = l.listas.find((y: any) => y.id === i.lista_id); return `${x ? [x.nombre, x.fecha].filter(Boolean).join(' ') : '-'} | ${i.nombre}` }).sort() }
+  await c.hacer('papa', 'agregar_compra', { ...it('Carne', 'Pollo'), ...nueva('Carnicería', '2027-01-09') }); await c.hacer('papa', 'agregar_compra', { ...it('Pan'), ...nueva('Súper', '2027-01-09') }); await c.hacer('papa', 'agregar_compra', it('Leche'))
+  expect(await ver()).toEqual(['- | Leche', 'Carnicería 2027-01-09 | Carne', 'Carnicería 2027-01-09 | Pollo', 'Súper 2027-01-09 | Pan'])
+  expect(agenda(await c.estado('mama')).cosas.filter(x => x.clave.startsWith('lista:')).map(x => x.titulo)).toEqual(['Comprar: Carnicería · 2 productos', 'Comprar: Súper · 1 producto'])
+  const l = async (n: string) => (await lista(c)).listas.find((x: any) => x.nombre === n).id, p = async (n: string) => (await lista(c)).items.find((x: any) => x.nombre === n).id
+  expect((await c.hacer('hermana', 'editar_lista', { lista: await l('Súper'), nombre: 'Súper', fecha: '2027-01-10' })).mensaje).toBe('Listo, ahora es Súper del domingo 10')
+  for (const x of [{ fecha: '2027-01-02' }, { fecha: 'x' }, { nombre: '', fecha: '' }]) expect((await c.hacer('papa', 'editar_lista', { lista: await l('Súper'), nombre: 'Súper', ...x })).ok).toBe(false)
+  expect((await c.hacer('papa', 'editar_compra', { item: await p('Pollo'), nombre: 'Pollo', cantidad: '1,5', unidad: 'kg', lista: await l('Súper') })).ok).toBe(true)
+  expect((await c.hacer('papa', 'editar_compra', { item: await p('Leche'), nombre: 'Leche', ...nueva('Almacén', '2027-01-10') })).ok).toBe(true)
+  expect((await c.hacer('papa', 'mover_compra', { items: [await p('Carne')], ...nueva('', '') })).mensaje).toBe('Ponele un nombre o un día a la lista')
+  expect(await ver()).toEqual(['Almacén 2027-01-10 | Leche', 'Carnicería 2027-01-09 | Carne', 'Súper 2027-01-10 | Pan', 'Súper 2027-01-10 | Pollo'])
+  await c.hacer('papa', 'compra_hecha', { lista: await l('Súper') }); expect(await ver()).toEqual(['Almacén 2027-01-10 | Leche', 'Carnicería 2027-01-09 | Carne'])
+  await expect(c.como('papa', 'select * from listas')).rejects.toThrow(/permission denied/)
 })

@@ -32,11 +32,11 @@ export function agenda(e: Estado): { cosas: Cosa[]; despues: Cosa[]; luego: Pago
   // Lo que anotó la familia. Si pasó el día y nadie lo marcó, sigue en hoy.
   for (const k of e.cosas ?? []) cosas.push({ clave: k.id, dia: mayor(hoy, k.dia), hora: k.dia < hoy ? undefined : k.hora ?? undefined, titulo: k.texto, urgente: k.dia < hoy ? `Era para el ${diaTxt(k.dia)}` : undefined, nota: quien(k.para), propia: true })
   // Cada lista con fecha va en su día. La que no tiene fecha es la compra de la semana.
-  for (const f of new Set(e.compras.items.flatMap(i => i.lista ?? []))) {
-    const xs = e.compras.items.filter(i => i.lista === f)
-    cosas.push({ clave: `lista:${f}`, dia: mayor(hoy, f), titulo: `Comprar · ${xs.length} ${xs.length === 1 ? 'producto' : 'productos'}`, urgente: f < hoy ? `Era para el ${diaTxt(f)}` : undefined, limite: f, nota: xs.slice(0, 3).map(i => i.nombre).join(', ') + (xs.length > 3 ? '…' : ''), ir: 'compras' })
+  for (const l of e.compras.listas ?? []) {
+    const xs = e.compras.items.filter(i => i.lista_id === l.id), f = l.fecha; if (!f) continue
+    cosas.push({ clave: `lista:${l.id}`, dia: mayor(hoy, f), titulo: `Comprar${l.nombre ? ': ' + l.nombre : ''} · ${xs.length} ${xs.length === 1 ? 'producto' : 'productos'}`, urgente: f < hoy ? `Era para el ${diaTxt(f)}` : undefined, limite: f, nota: xs.slice(0, 3).map(i => i.nombre).join(', ') + (xs.length > 3 ? '…' : ''), ir: 'compras' })
   }
-  const n = e.compras.items.filter(i => !i.lista).length
+  const n = e.compras.items.filter(i => !i.lista_id).length
   if (n && !e.compras.hecha) cosas.push({ clave: 'compras', dia: hoy, limite: sumar(e.compras.semana, 3), titulo: `Compras · ${n} ${n === 1 ? 'producto' : 'productos'}`, nota: e.compras.turno ? quien(e.compras.turno) : 'Nadie se anotó todavía', ir: 'compras' })
   // Primero lo que no tiene horario (lo vencido arriba de todo) y después por hora.
   const orden = (c: Cosa) => c.dia + (c.hora ?? (c.urgente ? '' : '00'))
