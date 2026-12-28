@@ -123,7 +123,7 @@ function Lista({ lista, sola }: { lista: string; sola: boolean }) {
       {lista ? falta && <p className="urgente">Ya pasó el día</p> : <p>{c.turno ? c.turno === e.yo.id ? 'Comprás vos' : `Compra ${nombre(c.turno)}` : 'Todavía no se anotó nadie'}</p>}</header>
     <Titulos />
     {rubros.map(r => <section key={r}><h3>{r}</h3><ul className="lista">{items.filter(i => i.rubro === r).map(i => <li key={i.id}><button className="item" onClick={() => hoja(<DetalleItem i={i} />)}>
-      <span className="renglon"><span>{i.nombre}</span><span>{i.cantidad}</span><span>{i.unidad}</span></span><small>{i.no_habia ? 'No había la última vez' : i.motivo ?? `Lo agregó ${nombre(i.por)}`}</small></button></li>)}</ul></section>)}
+      <span className="renglon"><span>{i.nombre}</span><span>{i.cantidad}</span><span>{i.unidad}</span></span><small>{i.no_habia ? 'No había la última vez' : i.motivo ?? `Lo agregó ${nombre(i.por)}`} · <u>Editar</u></small></button></li>)}</ul></section>)}
     <Boton tipo="principal" onClick={() => hoja(<CompraHecha lista={lista} />)}>Compra hecha</Boton>
     <Boton onClick={() => hoja(<OtroDia lista={lista} />)}>{lista ? 'Cambiar el día' : 'Ponerle fecha'}</Boton>
     {lista && !falta && <Boton onClick={() => hoja(<><AgregarProductos lista={lista} alTerminar={() => hoja(null)} /><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>)}>Agregar a esta lista</Boton>}
