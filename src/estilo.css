@@ -53,3 +53,6 @@ details.tarjeta:not([open]) { display: block } details.tarjeta h3 { margin-top: 
 .cosa { display: flex; gap: .9rem; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--tinta); padding: .75rem 1.1rem; min-height: 52px } button.cosa { cursor: pointer } .cosa span { overflow-wrap: anywhere } .cosa small { display: block; color: var(--suave); font-size: .9em } .cosa small .urgente { color: var(--urgente) }
 .hora { font-weight: 700; font-variant-numeric: tabular-nums } p.hora { border-top: 1px solid var(--linea); padding: .75rem 1.1rem 0 } p.hora + .tarjeta { border-top: 0; padding-top: .3rem }
 main .dia.libre { grid-template-columns: 1fr auto; align-items: baseline } .libre > h2 { font-size: 1.1em; color: var(--suave) } .libre > .ayuda { padding: 0 1.1rem }
+
+.dia .verde { --franja:#8fc79c; background:#edf7ef } .dia .amarillo { --franja:#e6c65c; background:#fff8e1 } .dia .rojo { --franja:#e29a93; background:#fdeeec }
+.dia .verde, .dia .amarillo, .dia .rojo { --boton:#0000000f; --suave:#4d4d4d; --linea:#00000022; box-shadow: inset 4px 0 0 var(--franja) }

@@ -1,7 +1,7 @@
 import type { Pago } from './api'
 import { AgregarProductos, TarjetaCompras } from './Compras'
 import { BotonesAgua, TarjetaBidones, TarjetaCisterna, useAgua } from './Agua'
-import { agenda, sumar, type Cosa } from './agenda'
+import { agenda, sumar, tono, type Cosa } from './agenda'
 import { Boton, useCasa } from './casa'
 import { Historial } from './Historial'
 import { PedirImporte, TarjetaPago } from './Pago'
@@ -37,15 +37,16 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
   const fila = (c: Cosa) => {
+    const color = tono(e.hoy, c.limite ?? c.dia)
     const tarjeta = c.pago ? <TarjetaPago p={c.pago} /> : c.bidones ? <TarjetaBidones /> : c.clave === 'compras' ? compras : null
-    if (tarjeta) return <div key={c.clave}>{c.hora && <p className="hora">{c.hora}</p>}{tarjeta}</div>
+    if (tarjeta) return <div key={c.clave} className={color}>{c.hora && <p className="hora">{c.hora}</p>}{tarjeta}</div>
     const texto = <>{c.hora && <b className="hora">{c.hora}</b>}<span>{c.titulo}<small>{c.urgente && <span className="urgente">{c.urgente}</span>}{c.urgente && c.nota && ' · '}{c.nota}</small></span></>
-    if (c.propia) return <button key={c.clave} className="cosa" onClick={() => hoja(<VerCosa c={c} />)}>{texto}</button>
-    return c.ir ? <button key={c.clave} className="cosa" onClick={() => ir(c.ir!)}>{texto}</button> : <div key={c.clave} className="cosa">{texto}</div>
+    if (c.propia) return <button key={c.clave} className={`cosa ${color}`} onClick={() => hoja(<VerCosa c={c} />)}>{texto}</button>
+    return c.ir ? <button key={c.clave} className={`cosa ${color}`} onClick={() => ir(c.ir!)}>{texto}</button> : <div key={c.clave} className={`cosa ${color}`}>{texto}</div>
   }
   const dia = (n: number) => { const f = sumar(e.hoy, n), xs = cosas.filter(c => c.dia === f), vacio = n ? !xs.length : !xs.length && !pedido && !facturas.length && !falla
     return <section className={`dia${n && vacio ? ' libre' : ''}`} key={f}><h2>{n === 0 ? `Hoy, ${diaTxt(f)}` : n === 1 ? `Mañana, ${diaTxt(f)}` : mayus(diaTxt(f))}</h2>
-      {n === 0 && <><TarjetaCisterna />{facturas.map(p => <article className="tarjeta" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}</>}
+      {n === 0 && <>{pedido && <div className={pedido.estado === 'baja' ? 'rojo' : 'amarillo'}><TarjetaCisterna /></div>}{facturas.map(p => <article className="tarjeta rojo" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}</>}
       {xs.map(fila)}
       {vacio && (n ? <p className="ayuda">Nada para hacer</p> : <p className="orden">Está todo en orden</p>)}</section> }
   return <>
@@ -57,7 +58,7 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
     <BotonesAgua />
     {[1, 2, 3, 4, 5, 6].map(dia)}
     {(despues.length > 0 || (e.yo.es_admin && luego.length > 0)) && <section className="dia"><h2>Más adelante</h2>{despues.map(c => fila({ ...c, nota: [mayus(diaTxt(c.dia)) + ' de ' + mesTxt(c.dia), c.nota].filter(Boolean).join(' · '), bidones: false }))}{e.yo.es_admin && luego.map(p => { const c = concepto(p.concepto_id), espera = c.tipo === 'factura' && p.vence_estimado && !p.importe_confirmado
-      return <button key={p.id} className="cosa" onClick={() => ir('pagos')}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}<small>{espera ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}{c.id !== 'patentes' && ` · ${c.responsable === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(c.responsable)}`}`}</small></span></button> })}</section>}
+      return <button key={p.id} className={`cosa ${tono(e.hoy, p.vence)}`} onClick={() => ir('pagos')}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}<small>{espera ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}{c.id !== 'patentes' && ` · ${c.responsable === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(c.responsable)}`}`}</small></span></button> })}</section>}
     {e.yo.es_admin && <Historial />}
   </>
 }

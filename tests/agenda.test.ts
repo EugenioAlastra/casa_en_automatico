@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { agenda } from '../src/agenda'
+import { agenda, tono } from '../src/agenda'
 import { casa } from './base'
 
 const ver = (e: any) => agenda(e).cosas.map(c => [c.dia.slice(5), c.hora ?? '', c.titulo, c.urgente ?? c.nota ?? ''].join(' | '))
@@ -30,4 +30,8 @@ test('agenda: cosas propias, ordenadas por hora, con permisos', async () => {
   expect((await c.hacer('papa', 'cosa_hecha', { id: await id('Regar') })).ok).toBe(true); expect((await c.hacer('mama', 'cosa_hecha', { id: await id('Regar') })).ok).toBe(false)
   await c.reloj('2027-01-06 09:00'); expect(await pr()).toEqual(['01-06 |  | Viene el plomero | Era para el martes 5'])
   await expect(c.como('papa', 'select * from cosas')).rejects.toThrow(/permission denied/)
+})
+test('colores: verde desde 5 días, amarillo de 4 a 2, rojo desde 1 y lo vencido; el pago cuenta hasta que vence', async () => {
+  expect(['2027-01-20', '2027-01-09', '2027-01-08', '2027-01-06', '2027-01-05', '2027-01-04', '2027-01-01'].map(f => tono('2027-01-04', f))).toEqual(['verde', 'verde', 'amarillo', 'amarillo', 'rojo', 'rojo', 'rojo'])
+  const c = await casa('2027-01-04 10:00'); await c.db.exec('select privado.cada_hora()'); expect(agenda(await c.estado('mama')).cosas.find(x => x.titulo.startsWith('Pagar: Expensas'))).toMatchObject({ dia: '2027-01-04', limite: '2027-01-10' })
 })
