@@ -47,3 +47,9 @@ nav button[aria-current] { color: var(--tinta); font-weight: 700 } svg { width: 
 .oculto { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; padding: 0 } .boton:focus-within { outline: 3px solid var(--suave) } .espera { opacity: .6 } label.boton { color: var(--tinta) }
 .renglones li { grid-template-columns: auto 1fr 6.5rem; gap: .5rem; align-items: start } .renglones span { display: grid }
 details.tarjeta:not([open]) { display: block } details.tarjeta h3 { margin-top: .5rem }
+
+.dia { background: var(--hoja); border: 1px solid var(--linea); border-radius: 1rem; overflow: hidden } main .dia { gap: 0 } .dia > h2 { padding: .9rem 1.1rem; font-size: 1.35em }
+.dia .tarjeta, .dia .cosa { border: 0; border-top: 1px solid var(--linea); border-radius: 0; background: none } .dia > .orden { border-top: 1px solid var(--linea); padding: 2rem 0 }
+.cosa { display: flex; gap: .9rem; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--tinta); padding: .75rem 1.1rem; min-height: 52px } button.cosa { cursor: pointer } .cosa span { overflow-wrap: anywhere } .cosa small { display: block; color: var(--suave); font-size: .9em } .cosa small .urgente { color: var(--urgente) }
+.hora { font-weight: 700; font-variant-numeric: tabular-nums } p.hora { border-top: 1px solid var(--linea); padding: .75rem 1.1rem 0 } p.hora + .tarjeta { border-top: 0; padding-top: .3rem }
+main .dia.libre { grid-template-columns: 1fr auto; align-items: baseline } .libre > h2 { font-size: 1.1em; color: var(--suave) } .libre > .ayuda { padding: 0 1.1rem }

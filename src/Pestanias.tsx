@@ -1,7 +1,8 @@
 import type { Pago } from './api'
 import { AgregarProductos, TarjetaCompras } from './Compras'
 import { BotonesAgua, TarjetaBidones, TarjetaCisterna, useAgua } from './Agua'
-import { Boton, debePagar, useCasa } from './casa'
+import { agenda, sumar, type Cosa } from './agenda'
+import { Boton, useCasa } from './casa'
 import { Historial } from './Historial'
 import { PedirImporte, TarjetaPago } from './Pago'
 import { cuandoVence, diaTxt, diasEntre, diaDe, mesTxt, momentoTxt, pesos } from './util'
@@ -10,43 +11,34 @@ const pendientes = (ps: Pago[]) => ps.filter(p => p.estado === 'pendiente')
 const suma = (ps: Pago[]) => ps.reduce((t, p) => t + Number(p.importe ?? 0), 0)
 const pagadosEn = (ps: Pago[], mes: string) => ps.filter(p => p.estado === 'pagado' && diaDe(p.pagado_en!).startsWith(mes))
 
+const mayus = (t: string) => t[0].toUpperCase() + t.slice(1)
+
+/** La semana, día por día: hoy con los botones para hacer cada cosa, y los días que siguen para saber qué viene. */
 export function Hoy({ extra }: { extra: React.ReactNode }) {
-  const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido, tanda, vispera } = useAgua()
-  const esperaFactura = (p: Pago) => concepto(p.concepto_id).tipo === 'factura' && p.vence_estimado && !p.importe_confirmado // todavía no hay nada para pagar
-  const mios = pendientes(e.pagos).filter(p => {
-    const c = concepto(p.concepto_id)
-    if (c.id === 'patentes') return diasEntre(e.hoy, p.vence) <= 10 && (p.anotado ? p.anotado === e.yo.id : e.yo.avisa_patentes || e.yo.es_admin)
-    if (!debePagar(e, p) || esperaFactura(p)) return false
-    if (c.tipo === 'debito' && p.saldo_ok_en) return p.vence < e.hoy
-    return !p.avisa_desde || p.avisa_desde <= e.hoy
-  })
-  // Todos ven qué está pendiente, así pueden recordárselo a quien le toca. Lo que viene y los movimientos, solo quien administra.
-  const yaToca = (p: Pago) => !esperaFactura(p) && !(concepto(p.concepto_id).tipo === 'debito' && p.saldo_ok_en && p.vence >= e.hoy) && (p.avisa_desde ? p.avisa_desde <= e.hoy : diasEntre(e.hoy, p.vence) <= 10)
-  const casa = pendientes(e.pagos).filter(p => !mios.includes(p))
-  const ajenos = casa.filter(yaToca), luego = casa.filter(p => !ajenos.includes(p) && diasEntre(e.hoy, p.vence) <= 31)
-  const filaCasa = (p: Pago) => { const c = concepto(p.concepto_id), quien = p.anotado ?? (c.id === 'patentes' ? null : c.responsable)
-    return <li key={p.id}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}</span>
-      <small><span className={diasEntre(e.hoy, p.vence) <= 0 && !p.vence_estimado ? 'urgente' : ''}>{esperaFactura(p) ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}</span>{quien && ` · ${quien === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(quien)}`}`}</small></li> }
+  const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido } = useAgua()
+  const { cosas, luego } = agenda(e), compras = TarjetaCompras()
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
-  const veBidones = e.yo.avisa_bidones || e.yo.es_admin
-  const verBidones = !!tanda || (vispera && veBidones)
-  const compras = TarjetaCompras(), lista = e.compras.items.length, otraCompra = !compras && lista > 0 && !e.compras.hecha
-  const nada = !compras && !pedido && !verBidones && !mios.length && !ajenos.length && !facturas.length && !otraCompra && !falla
+  const fila = (c: Cosa) => {
+    const tarjeta = c.pago ? <TarjetaPago p={c.pago} /> : c.bidones ? <TarjetaBidones /> : c.clave === 'compras' ? compras : null
+    if (tarjeta) return <div key={c.clave}>{c.hora && <p className="hora">{c.hora}</p>}{tarjeta}</div>
+    const texto = <>{c.hora && <b className="hora">{c.hora}</b>}<span>{c.titulo}<small>{c.urgente && <span className="urgente">{c.urgente}</span>}{c.urgente && c.nota && ' · '}{c.nota}</small></span></>
+    return c.ir ? <button key={c.clave} className="cosa" onClick={() => ir(c.ir!)}>{texto}</button> : <div key={c.clave} className="cosa">{texto}</div>
+  }
+  const dia = (n: number) => { const f = sumar(e.hoy, n), xs = cosas.filter(c => c.dia === f), vacio = n ? !xs.length : !xs.length && !pedido && !facturas.length && !falla
+    return <section className={`dia${n && vacio ? ' libre' : ''}`} key={f}><h2>{n === 0 ? `Hoy, ${diaTxt(f)}` : n === 1 ? `Mañana, ${diaTxt(f)}` : mayus(diaTxt(f))}</h2>
+      {n === 0 && <><TarjetaCisterna />{facturas.map(p => <article className="tarjeta" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}</>}
+      {xs.map(fila)}
+      {vacio && (n ? <p className="ayuda">Nada para hacer</p> : <p className="orden">Está todo en orden</p>)}</section> }
   return <>
     {extra}
     {falla && <article className="tarjeta"><header><h2>Algo no está funcionando</h2><p className="urgente">{falla.proceso}: {falla.detalle ?? 'no corre desde ' + momentoTxt(falla.ultimo)}</p></header><Boton onClick={() => ir('config')}>Ver el detalle</Boton></article>}
-    <TarjetaCisterna />
-    {mios.map(p => <TarjetaPago key={p.id} p={p} />)}
-    {verBidones && <TarjetaBidones />}
-    {compras}
-    {facturas.map(p => <article className="tarjeta" key={'f' + p.id}><header><h2>Cargar la factura de {concepto(p.concepto_id).nombre.toLowerCase()}</h2><p>{cuandoVence(p.vence, p.vence_estimado, e.hoy)}</p></header><Boton tipo="principal" onClick={() => ir('config', 'factura')}>Cargar</Boton></article>)}
-    {ajenos.length > 0 && <article className="tarjeta"><header><h2>Pendiente en la casa</h2></header><ul className="lista">{ajenos.map(filaCasa)}</ul><Boton onClick={() => ir('pagos')}>Ver los pagos</Boton></article>}
-    {otraCompra && <article className="tarjeta"><header><h2>Compras</h2><p>{lista} {lista === 1 ? 'producto' : 'productos'} en la lista · {e.compras.turno ? `Compra ${nombre(e.compras.turno)}` : 'Nadie se anotó todavía'}</p></header><Boton onClick={() => ir('compras')}>Ver la lista</Boton></article>}
-    {nada && <p className="orden">Está todo en orden</p>}
+    {dia(0)}
     <div className="siempre"><Boton onClick={() => hoja(<><AgregarProductos alTerminar={() => hoja(null)} /><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>)}>Falta comprar</Boton></div>
     <BotonesAgua />
-    {e.yo.es_admin && <>{luego.length > 0 && <article className="tarjeta"><header><h2>Lo que viene</h2><p>Todavía no hay que hacer nada</p></header><ul className="lista">{luego.map(filaCasa)}</ul></article>}<Historial /></>}
+    {[1, 2, 3, 4, 5, 6].map(dia)}
+    {e.yo.es_admin && <>{luego.length > 0 && <section className="dia"><h2>Más adelante</h2>{luego.map(p => { const c = concepto(p.concepto_id), espera = c.tipo === 'factura' && p.vence_estimado && !p.importe_confirmado
+      return <button key={p.id} className="cosa" onClick={() => ir('pagos')}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}<small>{espera ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}{c.id !== 'patentes' && ` · ${c.responsable === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(c.responsable)}`}`}</small></span></button> })}</section>}<Historial /></>}
   </>
 }
 

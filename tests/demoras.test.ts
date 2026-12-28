@@ -17,12 +17,13 @@ test('demoras: Papá recibe lo mismo que el administrador, sin repetidos, y la h
   // Lo técnico queda para quien configura.
   expect(await de(c, 'Papá', `tipo in ('falla','revision','feriados','patentes')`)).toEqual([])
 })
-test('demoras: agua sin pedir, y Papá puede pedirla; la hermana no', async () => {
+test('demoras: agua sin pedir, Papá se entera pero solo lo marca quien lo pide', async () => {
   const c = await casa('2027-01-04 10:00', true); await c.hacer('hermana', 'cisterna_baja')
   expect((await c.avisos(`entidad='pedido'`)).map(a => `${a.cuando} ${a.nombre}`)).toEqual(['2027-01-04 10:00 Mamá', '2027-01-04 13:00 Administrador', '2027-01-04 13:00 Papá'])
-  expect(await c.estado('papa')).toMatchObject({ es_responsable_cisterna: true, mensaje_aguatero: expect.stringMatching(/^Hola/) }); expect((await c.estado('hermana')).mensaje_aguatero).toBeNull()
-  expect((await c.hacer('hermana', 'agua_pedida')).ok).toBe(false); expect((await c.hacer('papa', 'agua_pedida')).ok).toBe(true)
-  expect((await c.avisos(`entidad='pedido'`)).map(a => a.nombre)).toEqual(['Administrador', 'Papá'])
+  expect((await c.avisos(`entidad='pedido' and p.nombre='Papá'`))[0].acciones).toEqual([]); expect((await c.avisos(`entidad='pedido' and p.nombre='Administrador'`))[0].acciones.length).toBe(1)
+  expect(await c.estado('papa')).toMatchObject({ es_responsable_cisterna: false, mensaje_aguatero: null })
+  for (const q of ['hermana', 'papa'] as const) expect((await c.hacer(q, 'agua_pedida')).ok).toBe(false)
+  expect((await c.hacer('mama', 'agua_pedida')).ok).toBe(true); expect((await c.avisos(`entidad='pedido'`)).map(a => a.nombre)).toEqual(['Administrador', 'Papá'])
 })
 test('demoras: se prende y se apaga desde Configurar, y si el pago es suyo no se repite', async () => {
   const c = await casa('2027-01-02 08:00'); await c.db.exec('select privado.cada_hora()'); const id = c.ids.papa.id, d = `a.clave like '%admin%'`
