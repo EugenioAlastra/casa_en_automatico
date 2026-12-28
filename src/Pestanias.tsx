@@ -13,16 +13,34 @@ const pagadosEn = (ps: Pago[], mes: string) => ps.filter(p => p.estado === 'paga
 
 const mayus = (t: string) => t[0].toUpperCase() + t.slice(1)
 
+function AnotarCosa() {
+  const { e, hacer, hoja } = useCasa()
+  return <form onSubmit={async ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.currentTarget)); if ((await hacer('agregar_cosa', d)).ok) hoja(null) }}>
+    <h2>Anotar en la agenda</h2>
+    <label>Qué hay que hacer<input name="texto" required maxLength={80} autoFocus /></label>
+    <label>Día<input name="dia" type="date" required min={e.hoy} defaultValue={e.hoy} /></label>
+    <label>Hora (solo si importa)<input name="hora" type="time" /></label>
+    <label>A quién le toca<select name="para"><option value="">A cualquiera</option>{e.personas.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></label>
+    <button className="boton principal">Guardar</button><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></form>
+}
+function VerCosa({ c }: { c: Cosa }) {
+  const { e, hacer, hoja } = useCasa(), k = e.cosas?.find(x => x.id === c.clave), cerrar = async (a: string) => { hoja(null); await hacer(a, { id: c.clave }) }
+  return <><h2>{c.titulo}</h2>{k && <p className="ayuda">{mayus(diaTxt(k.dia))}{k.hora && `, ${k.hora}`}{c.nota && ` · ${c.nota}`}</p>}
+    <Boton tipo="principal" onClick={() => cerrar('cosa_hecha')}>Ya está hecho</Boton>
+    {k && (k.creada_por === e.yo.id || e.yo.es_admin) && <Boton onClick={() => cerrar('borrar_cosa')}>Borrar</Boton>}<Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>
+}
+
 /** La semana, día por día: hoy con los botones para hacer cada cosa, y los días que siguen para saber qué viene. */
 export function Hoy({ extra }: { extra: React.ReactNode }) {
   const { e, concepto, nombre, ir, hoja } = useCasa(); const { pedido } = useAgua()
-  const { cosas, luego } = agenda(e), compras = TarjetaCompras()
+  const { cosas, despues, luego } = agenda(e), compras = TarjetaCompras()
   const facturas = e.yo.es_admin ? pendientes(e.pagos).filter(p => concepto(p.concepto_id).tipo === 'factura' && p.importe == null && diasEntre(e.hoy, p.vence) <= 0) : []
   const falla = e.yo.es_admin && e.admin?.latidos?.find(l => !l.ok || (l.proceso === 'cada_hora' && Date.parse(e.ahora) - Date.parse(l.ultimo) > 2.5 * 36e5))
   const fila = (c: Cosa) => {
     const tarjeta = c.pago ? <TarjetaPago p={c.pago} /> : c.bidones ? <TarjetaBidones /> : c.clave === 'compras' ? compras : null
     if (tarjeta) return <div key={c.clave}>{c.hora && <p className="hora">{c.hora}</p>}{tarjeta}</div>
     const texto = <>{c.hora && <b className="hora">{c.hora}</b>}<span>{c.titulo}<small>{c.urgente && <span className="urgente">{c.urgente}</span>}{c.urgente && c.nota && ' · '}{c.nota}</small></span></>
+    if (c.propia) return <button key={c.clave} className="cosa" onClick={() => hoja(<VerCosa c={c} />)}>{texto}</button>
     return c.ir ? <button key={c.clave} className="cosa" onClick={() => ir(c.ir!)}>{texto}</button> : <div key={c.clave} className="cosa">{texto}</div>
   }
   const dia = (n: number) => { const f = sumar(e.hoy, n), xs = cosas.filter(c => c.dia === f), vacio = n ? !xs.length : !xs.length && !pedido && !facturas.length && !falla
@@ -35,21 +53,23 @@ export function Hoy({ extra }: { extra: React.ReactNode }) {
     {falla && <article className="tarjeta"><header><h2>Algo no está funcionando</h2><p className="urgente">{falla.proceso}: {falla.detalle ?? 'no corre desde ' + momentoTxt(falla.ultimo)}</p></header><Boton onClick={() => ir('config')}>Ver el detalle</Boton></article>}
     {dia(0)}
     <div className="siempre"><Boton onClick={() => hoja(<><AgregarProductos alTerminar={() => hoja(null)} /><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>)}>Falta comprar</Boton></div>
+    <div className="siempre"><Boton onClick={() => hoja(<AnotarCosa />)}>Anotar algo en la agenda</Boton></div>
     <BotonesAgua />
     {[1, 2, 3, 4, 5, 6].map(dia)}
-    {e.yo.es_admin && <>{luego.length > 0 && <section className="dia"><h2>Más adelante</h2>{luego.map(p => { const c = concepto(p.concepto_id), espera = c.tipo === 'factura' && p.vence_estimado && !p.importe_confirmado
-      return <button key={p.id} className="cosa" onClick={() => ir('pagos')}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}<small>{espera ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}{c.id !== 'patentes' && ` · ${c.responsable === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(c.responsable)}`}`}</small></span></button> })}</section>}<Historial /></>}
+    {(despues.length > 0 || (e.yo.es_admin && luego.length > 0)) && <section className="dia"><h2>Más adelante</h2>{despues.map(c => fila({ ...c, nota: [mayus(diaTxt(c.dia)) + ' de ' + mesTxt(c.dia), c.nota].filter(Boolean).join(' · '), bidones: false }))}{e.yo.es_admin && luego.map(p => { const c = concepto(p.concepto_id), espera = c.tipo === 'factura' && p.vence_estimado && !p.importe_confirmado
+      return <button key={p.id} className="cosa" onClick={() => ir('pagos')}><span>{c.nombre}{p.importe != null && ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}`}<small>{espera ? 'Falta que llegue la factura' : cuandoVence(p.vence, p.vence_estimado, e.hoy)}{c.id !== 'patentes' && ` · ${c.responsable === e.yo.id ? 'Te toca a vos' : `Le toca a ${nombre(c.responsable)}`}`}</small></span></button> })}</section>}
+    {e.yo.es_admin && <Historial />}
   </>
 }
 
 export function Agua() {
-  const { e, ir } = useCasa(); const { pedido, tanda, vispera } = useAgua()
+  const { e, ir } = useCasa(); const { pedido, tanda } = useAgua()
   const mes = e.hoy.slice(0, 7), cambios = e.tandas.filter(t => t.cambiados_en && diaDe(t.cambiados_en).startsWith(mes)).length
   const cargas = e.pedidos.filter(p => p.cargada_en).map(p => diaDe(p.cargada_en!)).sort()
   const cada = cargas.length > 2 ? Math.round(diasEntre(cargas[0], cargas.at(-1)!) / (cargas.length - 1)) : null
   return <>
     <h2 className="seccion">Cisterna</h2>{pedido ? <TarjetaCisterna /> : <p className="ayuda">No hay ningún pedido en curso.</p>}
-    <h2 className="seccion">Bidones</h2>{tanda || vispera ? <TarjetaBidones /> : <p className="ayuda">El repartidor pasa el {diaTxt(e.proximo_reparto)}.</p>}
+    <h2 className="seccion">Bidones</h2>{tanda ? <TarjetaBidones /> : <p className="ayuda">El repartidor pasa el {diaTxt(e.proximo_reparto)}.</p>}
     <BotonesAgua />
     <h2 className="seccion">Resumen</h2>
     <div className="datos"><div><strong>{cambios}</strong><span>{cambios === 1 ? 'cambio' : 'cambios'} de bidones este mes</span></div>

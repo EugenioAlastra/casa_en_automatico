@@ -1,30 +1,24 @@
 import { toque } from './api'
 import { Boton, useCasa, useCopiar } from './casa'
-import { diaDe, diaTxt, diasEntre, momentoTxt } from './util'
+import { diaTxt, momentoTxt } from './util'
 
 export function useAgua() {
   const { e } = useCasa()
   const pedido = e.pedidos.find(p => p.estado !== 'cargada')
   const tanda = e.tandas.find(t => t.estado !== 'cambiados')
-  const yaSacados = !tanda && e.tandas.some(t => t.estado === 'cambiados' && t.afuera_en && diasEntre(diaDe(t.afuera_en), e.proximo_reparto) <= 3)
-  const vispera = !tanda && !yaSacados && !e.reparto_salteado && diasEntre(e.hoy, e.proximo_reparto) <= 1
-  return { pedido, tanda, vispera }
+  return { pedido, tanda }
 }
 
 export function TarjetaBidones() {
-  const { e, hacer, nombre } = useCasa(); const { tanda: t, vispera } = useAgua()
+  const { e, hacer, nombre } = useCasa(); const { tanda: t } = useAgua()
   if (t?.estado === 'afuera') return <article className="tarjeta" id={`tanda:${t.id}`}>
     <header><h2>Bidones afuera</h2><p>Los sacó {nombre(t.afuera_por)}, {momentoTxt(t.afuera_en!)}</p></header>
     <Boton tipo="principal" onClick={() => hacer('ya_cambiaron')}>Ya los cambiaron</Boton>
     <Boton onClick={() => hacer('no_paso')}>No pasó</Boton></article>
   if (t) return <article className="tarjeta" id={`tanda:${t.id}`}>
-    <header><h2>Sacar los bidones</h2><p>Para el {diaTxt(t.fecha_prevista)} a la mañana</p></header>
+    <header><h2>Sacar los bidones</h2><p>Para el {diaTxt(t.fecha_prevista > e.proximo_reparto ? t.fecha_prevista : e.proximo_reparto)}, antes de las 8</p></header>
     <p>{nombre(t.acabo_por)} avisó que se acabó el agua.</p>
     <Boton tipo="principal" onClick={() => hacer('ya_saque')}>Ya los saqué</Boton></article>
-  if (vispera) return <article className="tarjeta" id={`reparto:${e.proximo_reparto}`}>
-    <header><h2>{e.proximo_reparto === e.hoy ? 'Hoy' : 'Mañana'} pasa el repartidor</h2><p>Si hay bidones vacíos, hay que sacarlos</p></header>
-    <Boton tipo="principal" onClick={() => hacer('ya_saque')}>Ya los saqué</Boton>
-    <Boton onClick={() => hacer('no_hace_falta', { fecha: e.proximo_reparto })}>No hace falta</Boton></article>
   return null
 }
 
