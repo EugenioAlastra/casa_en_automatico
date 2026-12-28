@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supa, type Item } from './api'
 import { Boton, useCasa } from './casa'
+import { cuanto } from './productos'
 import { pesos } from './util'
 
 type Opcion = { sku: string; nombre: string; precio: number }
@@ -21,10 +22,10 @@ export function CompraOnline({ items }: { items: Item[] }) {
     const d = data as Record<string, Opcion[]>; setOp(d); setEl(Object.fromEntries(lista.filter(i => i.sku && d[i.nombre]?.some(o => o.sku === i.sku)).map(i => [i.id, i.sku!])))
   }
   useEffect(() => { void buscar() }, []) // eslint-disable-line
-  const elegidos = lista.flatMap(i => { const o = op?.[i.nombre]?.find(x => x.sku === el[i.id]); return o ? [{ ...o, i, n: unidades(i.cantidad) }] : [] }), subir = elegidos.filter(x => x.n > 1)
+  const elegidos = lista.flatMap(i => { const o = op?.[i.nombre]?.find(x => x.sku === el[i.id]); return o ? [{ ...o, i, n: unidades(cuanto(i)) }] : [] }), subir = elegidos.filter(x => x.n > 1)
   return <><h2>Comprar por internet</h2><p className="ayuda">Carrefour entrega en Las Heras. Elegí cada producto una sola vez: la próxima ya queda elegido.</p>
     {!op && !falla && <p>Buscando los productos…</p>}{falla && <><p>No se pudo consultar el supermercado.</p><Boton onClick={buscar}>Probar de nuevo</Boton></>}
-    {op && lista.map(i => <label key={i.id}>{i.nombre}{i.cantidad && ` · ${i.cantidad}`}<select value={el[i.id] ?? ''} onChange={ev => {
+    {op && lista.map(i => <label key={i.id}>{i.nombre}{cuanto(i) && ` · ${cuanto(i)}`}<select value={el[i.id] ?? ''} onChange={ev => {
       const s = ev.target.value; setEl({ ...el, [i.id]: s }); void hacer('elegir_super', { producto: i.producto, sku: s || null, nombre: op[i.nombre].find(o => o.sku === s)?.nombre })
     }}><option value="">{op[i.nombre]?.length ? 'No agregar' : 'No se encontró'}</option>{op[i.nombre]?.map(o => <option key={o.sku} value={o.sku}>{pesos(o.precio)} · {o.nombre}</option>)}</select></label>)}
     {elegidos.length > 0 && <><p><strong>{pesos(elegidos.reduce((t, x) => t + x.precio * x.n, 0))}</strong> aproximado, sin el envío</p>

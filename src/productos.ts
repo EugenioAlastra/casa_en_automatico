@@ -19,15 +19,20 @@ export const esBasico = (n: string) => /^(sal( fina| gruesa)?|aceite.*|vinagre.*
 
 const NUM: Record<string, string> = { un: '1', una: '1', uno: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10', doce: '12', media: '½', medio: '½' }
 const UNIDAD = 'kilos?|kg|gramos|grs?|litros?|lts?|paquetes?|maples?|docenas?|latas?|botellas?|cajas?|bolsas?|sachets?|potes?|frascos?|atados?|bidones|bidón|bandejas?|rollos?|unidades'
-export type Nuevo = { nombre: string; cantidad?: string; rubro: string; basico: boolean }
+export type Nuevo = { nombre: string; cantidad?: string; unidad?: string; rubro: string; basico: boolean }
+/** Cantidad y unidad juntas, para leer: "1,5 kg". */
+export const cuanto = (x: { cantidad?: string | null; unidad?: string | null }) => [x.cantidad, x.unidad].filter(Boolean).join(' ')
 /** "2 leches, un maple de huevos y pan" → tres productos con su cantidad. No separa los que ya se conocen ("jamón y queso"). */
 export function leerProductos(texto: string, conocidos: string[] = []): Nuevo[] {
   const sabe = new Set(conocidos.map(limpiar))
-  const partes = texto.split(/[,;\n]+/).flatMap(p => sabe.has(limpiar(p.trim())) ? [p] : p.split(/\s+y\s+/i))
+  const partes = texto.split(/[;\n]+|,(?!\d)|(?<!\d),/).flatMap(p => sabe.has(limpiar(p.trim())) ? [p] : p.split(/\s+y\s+/i))
   return partes.map(p => p.trim().replace(/\.$/, '')).filter(Boolean).map(p => {
+    // "papas 1,5 kg" o "morcilla 4 a 6": la cantidad después del nombre.
+    const f = p.match(new RegExp(`^(\\D.*?)\\s+(\\d+(?:[.,/]\\d+)?(?:\\s+a\\s+\\d+)?)\\s*(${UNIDAD})?$`, 'i'))
+    if (f && !NUM[f[1].split(' ')[0].toLowerCase()]) return { nombre: f[1][0].toUpperCase() + f[1].slice(1), cantidad: f[2], unidad: f[3]?.toLowerCase(), rubro: rubroDe(f[1]), basico: esBasico(f[1]) }
     const m = p.match(new RegExp(`^(?:(\\d+(?:[.,]\\d+)?|½|${Object.keys(NUM).join('|')})\\s+|(\\d+(?:[.,]\\d+)?)(?=[a-z]))?(?:(${UNIDAD})\\s+(?:de\\s+)?)?(.+)$`, 'i'))
     const n = m && (m[1] ?? m[2]), u = m?.[3], nombre = (m?.[4] ?? p).trim()
     const num = n ? NUM[n.toLowerCase()] ?? n : u ? '1' : ''
-    return { nombre: nombre[0].toUpperCase() + nombre.slice(1), cantidad: num ? [num, u?.toLowerCase()].filter(Boolean).join(' ') : undefined, rubro: rubroDe(nombre), basico: esBasico(nombre) }
+    return { nombre: nombre[0].toUpperCase() + nombre.slice(1), cantidad: num || undefined, unidad: u?.toLowerCase(), rubro: rubroDe(nombre), basico: esBasico(nombre) }
   })
 }

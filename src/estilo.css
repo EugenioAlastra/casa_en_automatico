@@ -37,7 +37,7 @@ nav button[aria-current] { color: var(--tinta); font-weight: 700 } svg { width: 
 .centro { min-height: 100dvh; max-width: 26rem; margin: auto; padding: 1.5rem; align-content: center; font-size: 1.125rem } .centro h1 { flex: none } .pasos { padding-left: 1.3rem; display: grid; gap: .5rem; margin: 0 } .pasos svg { width: 1.2em; height: 1.2em; vertical-align: -.2em }
 .agregar { gap: .7rem } .fichas { display: flex; flex-wrap: wrap; gap: .5rem } .fichas button { border: 1px solid var(--linea); background: none; color: var(--tinta); font: inherit; border-radius: 2rem; min-height: 48px; padding: .3rem 1rem; cursor: pointer }
 .lista .sugerido, .lista.menu li { grid-template-columns: 1fr auto auto; gap: .5rem; align-items: center } .sugerido span, .menu span { display: grid } .sugerido .boton, .menu .boton { width: auto; padding: .3rem .8rem }
-.item { background: none; border: 0; color: inherit; font: inherit; text-align: left; display: grid; min-height: 48px; padding: 0; align-content: center; cursor: pointer } #lista section { gap: 0 } #lista .lista li { padding: .3rem 0 } #lista h3 { color: var(--suave); margin-top: .5rem }
+.item { background: none; border: 0; color: inherit; font: inherit; text-align: left; display: grid; min-height: 48px; padding: 0; align-content: center; cursor: pointer } .compra section { gap: 0 } .compra .lista li { padding: .3rem 0 } .compra h3 { color: var(--suave); margin-top: .5rem }
 .hoja details[open] { display: grid; gap: .6rem }
 .dato { background: none; border: 0; padding: 0; min-height: 48px; font: inherit; color: inherit; text-align: left; display: grid; align-content: start; cursor: pointer } .dato span { text-decoration: underline; text-underline-offset: 3px }
 .enlace { background: none; border: 0; padding: 0; min-height: 44px; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
@@ -56,3 +56,7 @@ main .dia.libre { grid-template-columns: 1fr auto; align-items: baseline } .libr
 
 .dia .verde { --franja:#8fc79c; background:#edf7ef } .dia .amarillo { --franja:#e6c65c; background:#fff8e1 } .dia .rojo { --franja:#e29a93; background:#fdeeec }
 .dia .verde, .dia .amarillo, .dia .rojo { --boton:#0000000f; --suave:#4d4d4d; --linea:#00000022; box-shadow: inset 4px 0 0 var(--franja) }
+
+.renglones { display: grid; gap: .5rem } .renglon { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: .5rem; align-items: start } .renglon span { overflow-wrap: anywhere }
+.renglon input { padding: .5rem } .titulos { color: var(--suave); font-size: .85em; font-weight: 600 } .titulos span { overflow-wrap: normal } .item { width: 100% }
+.renglon input::-webkit-calendar-picker-indicator { display: none !important }

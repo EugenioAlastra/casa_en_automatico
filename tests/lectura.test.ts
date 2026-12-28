@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { esBasico, leerProductos, rubroDe } from '../src/productos'
+import { cuanto, esBasico, leerProductos, rubroDe } from '../src/productos'
 const gs = new Function(readFileSync(new URL('../gmail/correo.gs', import.meta.url), 'utf8') + '; return { extraer, autentico, dominio, numero }')()
 
 test('factura clara (texto inventado)', () => {
@@ -46,8 +46,9 @@ test('números y autenticidad', () => {
   expect(gs.autentico('dmarc=pass header.from=otro.com', 'gas.ejemplo.com')).toBe(false); expect(gs.autentico('spf=pass', 'gas.ejemplo.com')).toBe(false)
 })
 test('lista escrita o dictada', () => {
-  expect(leerProductos('2 leches, un maple de huevos y pan').map(x => [x.nombre, x.cantidad, x.rubro])).toEqual([['Leches', '2', 'Lácteos y huevos'], ['Huevos', '1 maple', 'Lácteos y huevos'], ['Pan', undefined, 'Panadería']])
-  expect(leerProductos('medio kilo de carne molida\n2kg de papas\nmaple de huevos').map(x => [x.nombre, x.cantidad])).toEqual([['Carne molida', '½ kilo'], ['Papas', '2 kg'], ['Huevos', '1 maple']])
+  expect(leerProductos('2 leches, un maple de huevos y pan').map(x => [x.nombre, cuanto(x) || undefined, x.rubro])).toEqual([['Leches', '2', 'Lácteos y huevos'], ['Huevos', '1 maple', 'Lácteos y huevos'], ['Pan', undefined, 'Panadería']])
+  expect(leerProductos('medio kilo de carne molida\n2kg de papas\nmaple de huevos').map(x => [x.nombre, cuanto(x)])).toEqual([['Carne molida', '½ kilo'], ['Papas', '2 kg'], ['Huevos', '1 maple']])
+  expect(leerProductos('papas 1,5 kg, zanahoria 0.5 kg, morcilla 4 a 6, arvejas 2 latas, 0,5 kg de pan').map(x => [x.nombre, x.cantidad, x.unidad])).toEqual([['Papas', '1,5', 'kg'], ['Zanahoria', '0.5', 'kg'], ['Morcilla', '4 a 6', undefined], ['Arvejas', '2', 'latas'], ['Pan', '0,5', 'kg']])
   expect(leerProductos('jamón y queso', ['Jamón y queso']).length).toBe(1); expect(leerProductos(' , ')).toEqual([])
   expect(['Papel higiénico', 'Pan rallado', 'Tomate triturado', 'Papas fritas', 'Tapa de tarta', 'Pasta de dientes', 'Dulce de leche', 'Clavos'].map(rubroDe)).toEqual(['Limpieza', 'Almacén', 'Almacén', 'Almacén', 'Panadería', 'Perfumería', 'Almacén', 'Otros'])
   expect([esBasico('Sal'), esBasico('Aceite de oliva'), esBasico('Salsa')]).toEqual([true, true, false])
