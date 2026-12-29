@@ -98,7 +98,7 @@ export function App() {
     concepto: id => e.conceptos.find(c => c.id === id) ?? e.eliminados?.find(c => c.id === id) ?? { id, nombre: id, tipo: 'transferencia', categoria: 'otros', orden: 99, responsable: '' },
   }), [e, avisar, refrescar])
 
-  const salir = async () => { await supa.auth.signOut(); for (const k of ['estado', 'panel', 'cola']) localStorage.removeItem(k); setE(null); setAfuera(false) }
+  const salir = async () => { await supa.auth.signOut(); for (const k of ['estado', 'panel', 'cola', 'comprando']) localStorage.removeItem(k); setE(null); setAfuera(false) }
   if (sesion === undefined) return <Marco><p>Abriendo…</p></Marco>
   if (!sesion) return <Marco><p>Entrá una sola vez y queda abierta.</p>
     <Boton tipo="principal" onClick={async () => { const { error } = await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin, queryParams: { prompt: 'select_account' } } }); if (error) avisar('No se pudo abrir Google. Probá de nuevo') }}>Entrar con Google</Boton>
