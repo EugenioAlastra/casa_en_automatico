@@ -5,6 +5,7 @@ import { Historial } from './Historial'
 import { CompraOnline } from './Super'
 import { LeerTicket, preciosDe, Revisar, TicketDe, type Leido } from './Ticket'
 import { cuanto, esBasico, leerProductos, rubroDe, TODOS_LOS_RUBROS, type Nuevo } from './productos'
+import { opciones, repetidos, suma, sumarCantidad, type Suma } from './sumar'
 import { diaDe, diasEntre, diaTxt, leerImporte, mesTxt, momentoTxt, pesos } from './util'
 
 type Reconocedor = { lang: string; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onerror: () => void; onend: () => void; start: () => void }
@@ -34,7 +35,12 @@ export function AgregarProductos({ alTerminar, lista = '' }: { alTerminar?: () =
   const [filas, setFilas] = useState<Fila[]>([VACIA]); const [destino, setDestino] = useState<Destino>({ lista }); const [oye, setOye] = useState(false)
   // Siempre queda un renglón vacío abajo para seguir anotando.
   const poner = (fs: Fila[]) => setFilas(fs[fs.length - 1]?.nombre.trim() ? [...fs, VACIA] : fs.length ? fs : [VACIA])
-  const mandar = async (items: Nuevo[]) => { const r = await hacer('agregar_compra', { items, ...destino }); if (r.ok) { setFilas([VACIA]); setDestino({ lista }); alTerminar?.() } }
+  // Se vacía al enviar, no al recibir la respuesta: así no se borra lo que ya se esté escribiendo. Si falla, vuelve.
+  const mandar = async (items: Nuevo[]) => {
+    const antes = filas.filter(f => f.nombre.trim()), d = destino; setFilas([VACIA]); setDestino({ lista })
+    if ((await hacer('agregar_compra', { items, ...d })).ok) alTerminar?.()
+    else { setFilas(ya => [...antes, ...ya.filter(f => f.nombre.trim()), VACIA]); setDestino(d) }
+  }
   const nuevo = (f: Fila): Nuevo => ({ nombre: f.nombre.trim(), cantidad: f.cantidad.trim(), unidad: f.unidad.trim(), rubro: rubroDe(f.nombre), basico: esBasico(f.nombre) })
   const agregar = () => {
     const llenas = filas.filter(f => f.nombre.trim() || f.cantidad.trim() || f.unidad.trim())
@@ -51,7 +57,7 @@ export function AgregarProductos({ alTerminar, lista = '' }: { alTerminar?: () =
   }
   return <form className="agregar" onSubmit={ev => { ev.preventDefault(); agregar() }}><h2>¿Qué falta?</h2>
     <div className="renglones"><Titulos />{filas.map((f, i) => { const campo = (k: keyof Fila, t: string, largo: number, mas = {}) => <input aria-label={`${t} ${i + 1}`} value={f[k]} maxLength={largo} autoComplete="off" onChange={ev => poner(filas.map((x, j) => j === i ? { ...x, [k]: ev.target.value } : x))} {...mas} />
-      return <div className="renglon" key={i}>{campo('nombre', 'Producto', 60)}{campo('cantidad', 'Cantidad', 40, { autoCorrect: 'off' })}{campo('unidad', 'Unidad', 40, { list: 'unidades', autoCapitalize: 'none' })}</div> })}</div>
+      return <div className="renglon" key={i}>{campo('nombre', 'Producto', 60)}{campo('cantidad', 'Cantidad', 90, { autoCorrect: 'off' })}{campo('unidad', 'Unidad', 40, { list: 'unidades', autoCapitalize: 'none' })}</div> })}</div>
     <ElegirLista v={destino} cambiar={setDestino} />
     <datalist id="unidades">{UNIDADES.map(u => <option key={u} value={u} />)}</datalist>
     <div className="fila"><button className="boton principal">Agregar</button>{Reconocer && <Boton onClick={dictar} disabled={oye}>{oye ? 'Te escucho…' : 'Dictar'}</Boton>}</div>
@@ -78,11 +84,47 @@ function CompraHecha({ lista = '' }: { lista?: string }) {
     <Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>
 }
 
+type Mudanza = { items: Item[]; destino: Destino; nombre?: string }
+/** Pasa productos a una lista. Los repetidos se suman; si no se pueden sumar, le pregunta a quien está cambiando. */
+function useMudar() {
+  const { e, hacer, hoja } = useCasa()
+  return async (m: Mudanza) => {
+    const rep = m.destino.lista === 'nueva' ? [] : repetidos(m.items, deLista(e.compras.items, m.destino.lista)), sumas: Suma[] = [], dudas: typeof rep = []
+    for (const { a, b } of rep) { const s = sumarCantidad(a, b); if (s) sumas.push(suma(a, b, s)); else dudas.push({ a, b }) }
+    const enviar = async (mas: Suma[]) => { if ((await hacer('mover_compra', { items: m.items.map(i => i.id), sumas: [...sumas, ...mas], ...m.destino, ...(m.nombre == null ? {} : { nombre_lista: m.nombre }) })).ok) hoja(null) }
+    if (dudas.length) hoja(<Dudas dudas={dudas} listo={enviar} />); else await enviar([])
+  }
+}
+function Dudas({ dudas, listo }: { dudas: { a: Item; b: Item }[]; listo: (s: Suma[]) => Promise<void> }) {
+  const { hoja, avisar } = useCasa(); const [el, setEl] = useState<Record<string, number>>({}); const [otra, setOtra] = useState<Record<string, { cantidad: string; unidad: string }>>({})
+  return <form onSubmit={async ev => { ev.preventDefault()
+    if (dudas.some(({ a }) => el[a.id] == null || (el[a.id] < 0 && !otra[a.id]?.cantidad.trim()))) { avisar('Falta elegir la cantidad de algún producto'); return }
+    await listo(dudas.map(({ a, b }) => suma(a, b, el[a.id] < 0 ? otra[a.id] : opciones(a, b)[el[a.id]]))) }}>
+    <h2>¿Cuánto llevamos?</h2><p className="ayuda">Están en las dos listas y no se pueden sumar solos.</p>
+    {dudas.map(({ a, b }) => <fieldset key={a.id}><legend>{b.nombre}</legend><p className="ayuda">{cuanto(a) || 'Sin cantidad'} en una lista y {cuanto(b) || 'sin cantidad'} en la otra</p>
+      {opciones(a, b).map((o, n) => <label className="si" key={n}><input type="radio" name={a.id} checked={el[a.id] === n} onChange={() => setEl({ ...el, [a.id]: n })} /> {o.texto}</label>)}
+      <label className="si"><input type="radio" name={a.id} checked={el[a.id] === -1} onChange={() => setEl({ ...el, [a.id]: -1 })} /> Otra cantidad</label>
+      {el[a.id] === -1 && <div className="fila">{(['cantidad', 'unidad'] as const).map(k => <label key={k}>{mayus(k)}<input maxLength={40} autoComplete="off" value={otra[a.id]?.[k] ?? ''} onChange={ev => setOtra({ ...otra, [a.id]: { ...(otra[a.id] ?? { cantidad: '', unidad: '' }), [k]: ev.target.value } })} /></label>)}</div>}</fieldset>)}
+    <button className="boton principal">Guardar</button><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></form>
+}
+/** Ya hay otra lista ese día: juntarlas en una o dejar las dos. */
+function MismoDia({ otras, items, nombre, separadas }: { otras: ListaCompra[]; items: Item[]; nombre: string; separadas: () => Promise<unknown> }) {
+  const { e, hoja } = useCasa(), mudar = useMudar()
+  const juntas = (l: ListaCompra) => { const t = [l.nombre, nombre.trim()].filter(Boolean).filter((x, i, xs) => xs.findIndex(y => y!.toLowerCase() === x!.toLowerCase()) === i).join(' y '); return t.length > 40 ? l.nombre ?? '' : t }
+  return <><h2>Ese día ya hay otra lista</h2>{otras.map(l => { const n = repetidos(items, deLista(e.compras.items, l.id)).length
+    return <div className="pregunta" key={l.id}><p>{titulo(l)}{n > 0 && ` · ${n} ${n === 1 ? 'producto repetido' : 'productos repetidos'}`}</p>
+      <Boton tipo="principal" onClick={() => mudar({ items, destino: { lista: l.id }, nombre: juntas(l) })}>{otras.length > 1 ? `Juntar con ${l.nombre ?? 'esta'}` : 'Juntarlas en una sola'}</Boton></div> })}
+    <p className="ayuda">Si las juntás, lo repetido aparece una sola vez, con las cantidades sumadas.</p>
+    <Boton onClick={separadas}>Dejarlas separadas</Boton><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></>
+}
+
 /** Pasa productos, o la lista entera, a otra lista: una que ya existe o una nueva. */
 function Pasar({ lista }: { lista: string }) {
-  const { e, hacer, hoja, avisar } = useCasa(); const xs = deLista(e.compras.items, lista)
+  const { e, hoja, avisar } = useCasa(), mudar = useMudar(); const xs = deLista(e.compras.items, lista)
   const [si, setSi] = useState<string[]>([]); const [destino, setDestino] = useState<Destino>({ lista: 'nueva' })
-  return <form onSubmit={async ev => { ev.preventDefault(); if (!si.length) { avisar('Marcá qué productos'); return } if ((await hacer('mover_compra', { items: si, ...destino })).ok) hoja(null) }}><h2>Pasar a otra lista</h2>
+  return <form onSubmit={async ev => { ev.preventDefault(); if (!si.length) { avisar('Marcá qué productos'); return }
+    const items = xs.filter(i => si.includes(i.id)), otras = destino.lista === 'nueva' && destino.lista_fecha ? e.compras.listas?.filter(l => l.id !== lista && l.fecha === destino.lista_fecha) ?? [] : []
+    if (otras.length) hoja(<MismoDia otras={otras} items={items} nombre={destino.lista_nombre ?? ''} separadas={() => mudar({ items, destino })} />); else await mudar({ items, destino }) }}><h2>Pasar a otra lista</h2>
     <ElegirLista v={destino} cambiar={setDestino} menos={lista} etiqueta="A qué lista" />
     <label className="si"><input type="checkbox" checked={si.length === xs.length} onChange={() => setSi(si.length === xs.length ? [] : xs.map(i => i.id))} /> <strong>Toda la lista</strong></label>
     {xs.map(i => <label className="si" key={i.id}><input type="checkbox" checked={si.includes(i.id)} onChange={() => setSi(si.includes(i.id) ? si.filter(x => x !== i.id) : [...si, i.id])} /> {[i.nombre, cuanto(i)].filter(Boolean).join(' · ')}</label>)}
@@ -90,18 +132,26 @@ function Pasar({ lista }: { lista: string }) {
 }
 function EditarLista({ l }: { l: ListaCompra }) {
   const { e, hacer, hoja } = useCasa()
-  return <form onSubmit={async ev => { ev.preventDefault(); if ((await hacer('editar_lista', { ...Object.fromEntries(new FormData(ev.currentTarget)), lista: l.id })).ok) hoja(null) }}><h2>Cambiar la lista</h2>
+  return <form onSubmit={async ev => { ev.preventDefault()
+    const d = Object.fromEntries(new FormData(ev.currentTarget)) as { nombre: string; fecha: string }, guardar = async () => { if ((await hacer('editar_lista', { ...d, lista: l.id })).ok) hoja(null) }
+    const otras = d.fecha && d.fecha !== l.fecha ? e.compras.listas?.filter(x => x.id !== l.id && x.fecha === d.fecha) ?? [] : []
+    if (otras.length) hoja(<MismoDia otras={otras} items={deLista(e.compras.items, l.id)} nombre={d.nombre} separadas={guardar} />); else await guardar() }}><h2>Cambiar la lista</h2>
     <label>Nombre (opcional)<input name="nombre" maxLength={40} defaultValue={l.nombre ?? ''} autoComplete="off" /></label>
     <label>Día<input name="fecha" type="date" min={l.fecha && l.fecha < e.hoy ? l.fecha : e.hoy} defaultValue={l.fecha ?? ''} /></label>
     <button className="boton principal">Guardar</button><Boton tipo="texto" onClick={() => hoja(null)}>Volver</Boton></form>
 }
 
 function DetalleItem({ i }: { i: Item }) {
-  const { hacer, hoja, nombre } = useCasa(); const [destino, setDestino] = useState<Destino>({ lista: i.lista_id ?? '' })
+  const { e, hacer, hoja, nombre } = useCasa(), mudar = useMudar(); const [destino, setDestino] = useState<Destino>({ lista: i.lista_id ?? '' })
   return <><h2>{i.nombre}</h2><p className="ayuda">{i.motivo ?? `Lo agregó ${nombre(i.por)}`}</p>
-    <form onSubmit={async ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.currentTarget)) as Fila; if ((await hacer('editar_compra', { nombre: d.nombre, cantidad: d.cantidad, unidad: d.unidad, ...destino, item: i.id, rubro: rubroDe(d.nombre), basico: esBasico(d.nombre) })).ok) hoja(null) }}>
+    <form onSubmit={async ev => { ev.preventDefault(); const d = Object.fromEntries(new FormData(ev.currentTarget)) as Fila
+      // Si en la otra lista ya está el mismo producto, primero se guarda lo escrito y después se suman.
+      const choca = destino.lista !== (i.lista_id ?? '') && destino.lista !== 'nueva' && d.nombre.trim() === i.nombre && repetidos([i], deLista(e.compras.items, destino.lista)).length > 0, c = d.cantidad.trim(), u = d.unidad.trim()
+      if (choca) { if ((c !== (i.cantidad ?? '') || u !== (i.unidad ?? '')) && !(await hacer('editar_compra', { nombre: d.nombre, cantidad: c, unidad: u, item: i.id, rubro: rubroDe(d.nombre), basico: esBasico(d.nombre) })).ok) return
+        await mudar({ items: [{ ...i, cantidad: c || null, unidad: u || null }], destino }); return }
+      if ((await hacer('editar_compra', { nombre: d.nombre, cantidad: d.cantidad, unidad: d.unidad, ...destino, item: i.id, rubro: rubroDe(d.nombre), basico: esBasico(d.nombre) })).ok) hoja(null) }}>
       <label>Producto<input name="nombre" required maxLength={60} defaultValue={i.nombre} /></label>
-      <div className="fila"><label>Cantidad<input name="cantidad" maxLength={40} defaultValue={i.cantidad ?? ''} autoComplete="off" /></label><label>Unidad<input name="unidad" maxLength={40} defaultValue={i.unidad ?? ''} list="unidades" autoComplete="off" autoCapitalize="none" /></label></div>
+      <div className="fila"><label>Cantidad<input name="cantidad" maxLength={90} defaultValue={i.cantidad ?? ''} autoComplete="off" /></label><label>Unidad<input name="unidad" maxLength={40} defaultValue={i.unidad ?? ''} list="unidades" autoComplete="off" autoCapitalize="none" /></label></div>
       <ElegirLista v={destino} cambiar={setDestino} />
       <button className="boton principal">Guardar</button></form>
     <Boton onClick={() => { hoja(null); return hacer('sacar_compra', { item: i.id }) }}>Sacar de la lista</Boton>
