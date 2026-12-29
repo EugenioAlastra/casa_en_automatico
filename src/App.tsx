@@ -29,13 +29,15 @@ export function App() {
   const [hoja, setHoja] = useState<ReactNode | null>(null)
   const [guia, setGuia] = useState(() => leer('guia', 0)); const [, repintar] = useState(0)
   const [ver, setVer] = useState(() => new URLSearchParams(location.search).get('ver') ?? '')
-  const n = useRef(0)
+  const n = useRef(0), pedido = useRef(0), puesto = useRef(0)
 
   const avisar = useCallback((m: string, deshacer?: number) => setAviso({ m, deshacer, n: ++n.current }), [])
   const refrescar = useCallback(async () => {
-    const { data, error } = await supa.rpc('estado_app')
+    const mio = ++pedido.current; const { data, error } = await supa.rpc('estado_app')
     if (error) { setSinRed(true); return null }
     setSinRed(false)
+    if (mio < puesto.current) return data as Estado | null // ya se mostró una respuesta más nueva
+    puesto.current = mio
     if (data) { setE(data as Estado); guardar('estado', data); setAfuera(false) }
     return data as Estado | null
   }, [])
@@ -86,7 +88,7 @@ export function App() {
   const casa = useMemo<Casa | null>(() => e && ({
     e, avisar, hoja: setHoja,
     hacer: async (accion, datos) => {
-      const mudo = ['abrio_pago', 'elegir_super'].includes(accion)
+      const mudo = ['abrio_pago', 'elegir_super', 'tildar'].includes(accion)
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
       if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto', 'anotar_cambio', 'quitar_cambio', 'poner_importe', 'editar_compra', 'mover_compra', 'editar_lista', 'agregar_cosa', 'cosa_hecha', 'borrar_cosa'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { guardar, leer, type Item, type ListaCompra, type Sugerencia } from './api'
 import { Boton, useCasa } from './casa'
 import { Historial } from './Historial'
@@ -188,30 +188,40 @@ function Menu() {
     <Boton onClick={() => hoja(<Comida />)}>Agregar una comida</Boton></details>
 }
 
-/** Los tildes quedan en este celular: andan sin internet y siguen ahí si se cierra la app. */
+/** Los tildes guardados sin internet, que todavía no se enviaron. */
+const porEnviar = () => Object.fromEntries(leer<{ accion: string; datos: { items: string[]; si: boolean } }[]>('cola', []).filter(x => x.accion === 'tildar').flatMap(x => x.datos.items.map(i => [i, x.datos.si] as const)))
+const enCarrito = (items: Item[]) => { const q = porEnviar(); return items.filter(i => q[i.id] ?? !!i.carrito_por) }
+let envio: Promise<unknown> = Promise.resolve() // de a uno y en orden, para que tildar y destildar rápido no se cruce
 const empezar = (lista: string) => guardar('comprando', lista)
 function Comprando({ lista, salir }: { lista: string; salir: () => void }) {
-  const { e, hoja, avisar } = useCasa(); const items = deLista(e.compras.items, lista), clave = `carrito:${lista}`
-  const [ids, setIds] = useState<string[]>(() => leer(clave, [])); const en = items.filter(i => ids.includes(i.id)), faltan = items.filter(i => !ids.includes(i.id))
-  const tildar = (id: string) => { const x = ids.includes(id) ? ids.filter(y => y !== id) : [...ids, id]; setIds(x); guardar(clave, x) }
-  const fila = (i: Item) => <li key={i.id}><label className="tilde"><input type="checkbox" checked={ids.includes(i.id)} onChange={() => tildar(i.id)} /><span className="renglon"><span>{i.nombre}</span><span>{cuanto(i)}</span></span></label></li>
+  const { e, hacer, hoja, avisar, nombre } = useCasa(); const items = deLista(e.compras.items, lista), clave = `carrito:${lista}`
+  // El tilde se ve al tocarlo; cuando el servidor lo confirma, vale lo que ven todos.
+  const [mios, setMios] = useState<Record<string, { si: boolean; n: number }>>({}); const puestos = enCarrito(items).map(i => i.id), ids = items.filter(i => mios[i.id]?.si ?? puestos.includes(i.id)).map(i => i.id)
+  const en = items.filter(i => ids.includes(i.id)), faltan = items.filter(i => !ids.includes(i.id))
+  const tildar = (id: string) => {
+    const si = !ids.includes(id), n = Date.now() + Math.random(); setMios(m => ({ ...m, [id]: { si, n } }))
+    envio = envio.then(() => hacer('tildar', { items: [id], si })).finally(() => setMios(m => m[id]?.n === n ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)) : m))
+  }
+  useEffect(() => { const viejos = leer<string[]>(clave, []); if (viejos.length) { guardar(clave, []); void hacer('tildar', { items: viejos, si: true }) } }, []) // eslint-disable-line -- tildes de la versión anterior
+  const fila = (i: Item) => <li key={i.id}><label className="tilde"><input type="checkbox" checked={ids.includes(i.id)} onChange={() => tildar(i.id)} /><span className="renglon"><span>{i.nombre}{i.carrito_por && i.carrito_por !== e.yo.id && ids.includes(i.id) && <small>{nombre(i.carrito_por)}</small>}</span><span>{cuanto(i)}</span></span></label></li>
   const rubros = [...new Set([...TODOS_LOS_RUBROS, ...faltan.map(i => i.rubro)])].filter(r => faltan.some(i => i.rubro === r))
   return <><article className="tarjeta compra"><header><h2>{titulo(e.compras.listas?.find(l => l.id === lista))}</h2><p>{faltan.length ? `${faltan.length === 1 ? 'Falta 1' : `Faltan ${faltan.length}`} de ${items.length}` : items.length ? 'Ya está todo en el carrito' : 'La lista está vacía'}</p></header>
       {rubros.map(r => <section key={r}><h3>{r}</h3><ul className="lista">{faltan.filter(i => i.rubro === r).map(fila)}</ul></section>)}</article>
     {en.length > 0 && <article className="tarjeta compra carrito"><h2>En el carrito · {en.length}</h2><ul className="lista">{en.map(fila)}</ul></article>}
-    {items.length > 0 && <Boton tipo="principal" onClick={() => en.length ? hoja(<CompraHecha lista={lista} comprados={en} alTerminar={() => { guardar(clave, []); salir() }} />) : avisar('Tildá primero lo que ya pusiste en el carrito')}>Finalizar compra</Boton>}
+    {items.length > 0 && <Boton tipo="principal" onClick={() => en.length ? hoja(<CompraHecha lista={lista} comprados={en} alTerminar={salir} />) : avisar('Tildá primero lo que ya pusiste en el carrito')}>Finalizar compra</Boton>}
     <Boton tipo="texto" onClick={salir}>Volver a la lista</Boton></>
 }
 
 function Lista({ lista, sola, comprar }: { lista: string; sola: boolean; comprar: () => void }) {
-  const { e, hacer, hoja, nombre } = useCasa(); const c = e.compras, items = deLista(c.items, lista), l = c.listas?.find(x => x.id === lista)
+  const { e, hacer, hoja, nombre } = useCasa(); const c = e.compras, items = deLista(c.items, lista), l = c.listas?.find(x => x.id === lista), puestos = enCarrito(items)
   const rubros = [...new Set([...TODOS_LOS_RUBROS, ...items.map(i => i.rubro)])].filter(r => items.some(i => i.rubro === r))
   if (!items.length) return <article className="tarjeta compra"><h2>Lista</h2><p>La lista está vacía.</p></article>
   return <article className="tarjeta compra" id={lista ? `lista:${lista}` : 'lista'}><header><h2>{sola && !l ? 'Lista' : titulo(l)} · {items.length}</h2>
-      {l ? l.fecha && l.fecha < e.hoy && <p className="urgente">Ya pasó el día</p> : <p>{c.turno ? c.turno === e.yo.id ? 'Comprás vos' : `Compra ${nombre(c.turno)}` : 'Todavía no se anotó nadie'}</p>}</header>
+      {l ? l.fecha && l.fecha < e.hoy && <p className="urgente">Ya pasó el día</p> : <p>{c.turno ? c.turno === e.yo.id ? 'Comprás vos' : `Compra ${nombre(c.turno)}` : 'Todavía no se anotó nadie'}</p>}
+      {puestos.length > 0 && <p><strong>Comprando ahora · {puestos.length} de {items.length} en el carrito</strong></p>}</header>
     <Titulos />
     {rubros.map(r => <section key={r}><h3>{r}</h3><ul className="lista">{items.filter(i => i.rubro === r).map(i => <li key={i.id}><button className="item" onClick={() => hoja(<DetalleItem i={i} />)}>
-      <span className="renglon"><span>{i.nombre}</span><span>{i.cantidad}</span><span>{i.unidad}</span></span><small>{i.no_habia ? 'No había la última vez' : i.motivo ?? `Lo agregó ${nombre(i.por)}`} · <u>Editar</u></small></button></li>)}</ul></section>)}
+      <span className={`renglon ${puestos.includes(i) ? 'puesto' : ''}`}><span>{i.nombre}</span><span>{i.cantidad}</span><span>{i.unidad}</span></span><small>{puestos.includes(i) ? `✓ En el carrito${i.carrito_por ? ` de ${nombre(i.carrito_por)}` : ''}` : i.no_habia ? 'No había la última vez' : i.motivo ?? `Lo agregó ${nombre(i.por)}`} · <u>Editar</u></small></button></li>)}</ul></section>)}
     <Boton tipo="principal" onClick={comprar}>Hacer compras</Boton>
     <Boton onClick={() => hoja(<CompraHecha lista={lista} />)}>Compra hecha</Boton>
     {l && <Boton onClick={() => hoja(<EditarLista l={l} />)}>Cambiar nombre o día</Boton>}

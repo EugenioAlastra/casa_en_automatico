@@ -120,3 +120,12 @@ test('hacer compras: salen los tildados, lo que falta queda en la misma lista y 
   expect((await c.hacer('papa', 'compra_hecha', { lista: '', comprados: [(await por('Leche')).id, (await por('Yerba')).id] })).mensaje).not.toContain('Quedan'); l = await lista(c); expect(l.hecha).toBe(true); expect(l.compras.length).toBe(3)
   expect((await c.hacer('admin', 'deshacer', { historial_id: r.historial_id })).ok).toBe(true); expect((await por('Pan')).lista_id).toBeNull()
 })
+test('tildes: los ven todos en el momento, sin llenar el historial, y se van al finalizar o deshacer', async () => {
+  const c = await casa('2027-01-08 10:00'), pulso = async () => (await c.uno('select version from pulso')).version, hist = async () => (await c.uno('select count(*)::int n from historial')).n
+  await c.hacer('papa', 'agregar_compra', it('Pan', 'Leche')); const ids = (await lista(c)).items.map((x: any) => x.id), ver = async (q: any) => (await c.estado(q)).compras.items.map((x: any) => x.carrito_por)
+  const p = await pulso(), h = await hist(); expect((await c.hacer('papa', 'tildar', { items: [ids[0]], si: true })).ok).toBe(true)
+  expect(await pulso()).toBeGreaterThan(p); expect(await hist()).toBe(h); for (const q of ['mama', 'admin', 'hermana']) expect(await ver(q)).toEqual([c.ids.papa.id, null])
+  await c.hacer('hermana', 'tildar', { items: ids, si: true }); expect(await ver('mama')).toEqual([c.ids.papa.id, c.ids.hermana.id]) // el primero que lo puso
+  await c.hacer('mama', 'tildar', { items: [ids[1]], si: false }); expect(await ver('papa')).toEqual([c.ids.papa.id, null])
+  const r = await c.hacer('papa', 'compra_hecha', { lista: '', comprados: [ids[0]] }); await c.hacer('papa', 'deshacer', { historial_id: r.historial_id }); expect(await ver('papa')).toEqual([null, null])
+})
