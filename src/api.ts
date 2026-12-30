@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 
 export const supa = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
 
-export type Persona = { id: string; nombre: string; email?: string | null; es_admin?: boolean; vista_simple?: boolean; ve_importes?: boolean; avisa_demoras?: boolean
+export type Persona = { id: string; telefono?: string | null; nombre: string; email?: string | null; es_admin?: boolean; vista_simple?: boolean; ve_importes?: boolean; avisa_demoras?: boolean
   avisa_bidones?: boolean; avisa_patentes?: boolean; avisa_compras?: boolean; activo?: boolean; entro?: boolean; dispositivos?: number }
 export type Concepto = { id: string; nombre: string; tipo: 'factura' | 'transferencia' | 'aprobacion' | 'debito' | 'presencial'; categoria: string; orden: number
   responsable: string; mensual?: boolean; dia_vence?: number; dia_desde?: number; dia_hasta?: number | null; dias_admin?: number; ultima_cuota?: string | null; importe?: number | null; importe_fijo?: boolean; alias?: string | null; titular?: string | null
@@ -22,7 +22,7 @@ export type EstadoCompras = { items: Item[]; sugerencias: Sugerencia[]; frecuent
 export type Estado = {
   compras: EstadoCompras; tope_aumento: number
   yo: Persona; hoy: string; ahora: string; personas: Persona[]; conceptos: Concepto[]; eliminados?: Concepto[]; pagos: Pago[]; pedidos: Pedido[]; tandas: Tanda[]
-  proximo_reparto: string; reparto_salteado: boolean; cosas?: { id: string; texto: string; dia: string; hora: string | null; para: string | null; creada_por: string }[]; es_responsable_cisterna: boolean; puede_recordar_agua?: boolean; agua_recordada?: { por: string; en: string } | null; responsable_cisterna: string; mensaje_aguatero: string | null
+  proximo_reparto: string; reparto_salteado: boolean; cosas?: { id: string; texto: string; dia: string; hora: string | null; para: string | null; creada_por: string }[]; es_responsable_cisterna: boolean; recordar_agua?: string | null; agua_recordada?: { por: string; en: string } | null; responsable_cisterna: string; mensaje_aguatero: string | null
   url_mercado_pago: string; vapid: string | null; mis_dispositivos: number
   admin: null | { uso?: { mb: number; avisos: number }; config: Record<string, string>; latidos: { proceso: string; ultimo: string; ok: boolean; detalle: string | null }[] | null; toques: Record<string, number> | null
     avisos: { id: string; titulo: string; cuerpo: string; para: string; momento: string; estado: string; abierto_en: string | null; respondido_en: string | null; error: string | null }[]

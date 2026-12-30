@@ -87,7 +87,9 @@ export function Config({ abrir }: { abrir: string }) {
 
     <details className="tarjeta"><summary>Pagos: fechas, alias e importes</summary><Pagos /></details>
 
-    <details className="tarjeta"><summary>Camión de agua y Mercado Pago</summary><form onSubmit={enviar('guardar_config')}>
+    <details className="tarjeta"><summary>Camión de agua y Mercado Pago</summary><form onSubmit={enviar('guardar_telefono')}>
+      <label>WhatsApp de {nombre(e.responsable_cisterna)}<input name="telefono" type="tel" inputMode="tel" autoComplete="off" placeholder="2610000000" defaultValue={e.personas.find(x => x.id === e.responsable_cisterna)?.telefono?.replace(/^549/, '') ?? ''} /></label>
+      <p className="ayuda">Los 10 números, sin el 0 ni el 15. Se usa para recordarle que pida el agua.</p><button className="boton">Guardar número</button></form><form className="bloque separado" onSubmit={enviar('guardar_config')}>
       <label>Mensaje para pedir el camión<textarea name="mensaje_aguatero" rows={4} defaultValue={a.config.mensaje_aguatero ?? ''} /></label>
       <label>Quién lo pide<select name="responsable_cisterna" defaultValue={a.config.responsable_cisterna}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
       <label>Enlace para abrir Mercado Pago<input name="url_mercado_pago" type="url" required defaultValue={a.config.url_mercado_pago} /></label><button className="boton principal">Guardar</button></form></details>

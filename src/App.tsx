@@ -88,10 +88,10 @@ export function App() {
   const casa = useMemo<Casa | null>(() => e && ({
     e, avisar, hoja: setHoja,
     hacer: async (accion, datos) => {
-      const mudo = ['abrio_pago', 'elegir_super', 'tildar'].includes(accion)
+      const mudo = ['abrio_pago', 'elegir_super', 'tildar', 'recordar_agua'].includes(accion)
       if (!mudo) toque(accion)
       const r = await mandar(accion, datos)
-      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto', 'anotar_cambio', 'quitar_cambio', 'poner_importe', 'editar_compra', 'mover_compra', 'editar_lista', 'agregar_cosa', 'cosa_hecha', 'borrar_cosa'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
+      if (!mudo || !r.ok) avisar(r.mensaje, r.ok && accion !== 'deshacer' && !['recordar_manana', 'debito_no', 'aviso_prueba', 'proponer_menu', 'cambiar_rubro', 'elegir_super', 'agregar_concepto', 'eliminar_concepto', 'recuperar_concepto', 'anotar_cambio', 'quitar_cambio', 'poner_importe', 'editar_compra', 'mover_compra', 'editar_lista', 'agregar_cosa', 'cosa_hecha', 'borrar_cosa', 'guardar_telefono'].includes(accion) && !accion.startsWith('guardar_') && !['cargar_factura', 'agregar_patente'].includes(accion) ? r.historial_id : undefined)
       if (!r.enCola) await refrescar()
       return r
     },

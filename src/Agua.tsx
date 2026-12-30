@@ -28,11 +28,12 @@ export function TarjetaCisterna() {
   if (!q) return null
   if (q.estado === 'baja') return <article className="tarjeta" id={`pedido:${q.id}`}>
     <header><h2>Falta agua en la cisterna</h2><p className="urgente">Avisó {nombre(q.baja_por)}, {momentoTxt(q.baja_en)}</p></header>
-    {e.puede_recordar_agua && <><p><strong>Pasaron más de 3 horas y nadie pidió el camión.</strong></p>
-      <Boton tipo="principal" onClick={() => hacer('recordar_agua')}>Mandarle un mensaje a {nombre(e.responsable_cisterna)}</Boton></>}
-    {e.agua_recordada && <p className="ayuda">{e.agua_recordada.por === e.yo.id ? 'Le mandaste' : `${nombre(e.agua_recordada.por)} le mandó`} un mensaje a {nombre(e.responsable_cisterna)}, {momentoTxt(e.agua_recordada.en)}</p>}
+    {e.recordar_agua && <><p><strong>Pasaron más de 3 horas y nadie pidió el camión.</strong></p>
+      <a className="boton principal" href={e.recordar_agua} target="_blank" rel="noreferrer" onClick={() => void hacer('recordar_agua')}>Escribirle a {nombre(e.responsable_cisterna)} por WhatsApp</a>
+      <p className="ayuda">{e.recordar_agua.includes('wa.me/?') ? `Elegí el chat y tocá Enviar. ${e.yo.es_admin ? 'Para que se abra directo, cargá su número en Configurar → Camión de agua.' : ''}` : 'El mensaje ya está escrito: solo tocá Enviar.'}</p></>}
+    {e.agua_recordada && <p className="ayuda">{e.agua_recordada.por === e.yo.id ? 'Abriste' : `${nombre(e.agua_recordada.por)} abrió`} el mensaje para {nombre(e.responsable_cisterna)}, {momentoTxt(e.agua_recordada.en)}</p>}
     {e.es_responsable_cisterna ? <>
-      <Boton tipo={e.puede_recordar_agua ? undefined : 'principal'} onClick={() => { toque('copiar mensaje'); void copiar(e.mensaje_aguatero!, 'Mensaje') }}>Copiar mensaje</Boton>
+      <Boton tipo={e.recordar_agua ? undefined : 'principal'} onClick={() => { toque('copiar mensaje'); void copiar(e.mensaje_aguatero!, 'Mensaje') }}>Copiar mensaje</Boton>
       <p className="ayuda">Pegalo en el WhatsApp del aguatero, envialo y volvé.</p>
       <Boton onClick={() => hacer('agua_pedida')}>Ya lo envié</Boton></> : <p>El camión lo pide {nombre(e.responsable_cisterna)}.</p>}
     <Boton tipo="texto" onClick={() => hacer('ya_cargaron')}>Ya cargaron</Boton></article>

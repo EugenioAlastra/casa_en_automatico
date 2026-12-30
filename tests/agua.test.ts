@@ -91,14 +91,18 @@ test('cambió el importe: lo hace mamá, queda guardado y se conserva el anterio
   for (const importe of [0, -5, null]) expect((await c.hacer('mama', 'cambiar_importe', { concepto: 'camion', importe })).ok).toBe(false)
   expect((await c.hacer('mama', 'cambiar_importe', { concepto: 'gas', importe: 10 })).ok).toBe(false)
 })
-test('cisterna: a las 3 horas el administrador y Papá le mandan un mensaje a Mamá, cada uno con su saludo', async () => {
+test('cisterna: a las 3 horas el administrador y Papá le escriben por WhatsApp a Mamá, cada uno con su saludo', async () => {
   const c = await casa('2027-01-04 10:00', true); await c.db.exec("update personas set como_le_dice='Vecina' where nombre='Papá'"); await c.hacer('hermana', 'cisterna_baja')
-  const men = async () => (await c.avisos(`titulo like 'Mensaje de%'`)).map(x => `${x.nombre} · ${x.titulo} · ${x.cuerpo}`), fin = ', se está por acabar el agua de la cisterna. No te olvides de pedir agua. Podés pedir desde la app directamente.'
-  await c.reloj('2027-01-04 12:59'); expect((await c.estado('admin')).puede_recordar_agua).toBe(false); expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(false)
-  await c.reloj('2027-01-04 13:00'); for (const [q, si] of [['admin', true], ['papa', true], ['mama', false], ['hermana', false]] as const) expect((await c.estado(q)).puede_recordar_agua).toBe(si)
-  expect((await c.hacer('hermana', 'recordar_agua')).ok).toBe(false); expect((await c.hacer('mama', 'recordar_agua')).ok).toBe(false)
-  expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(true); expect((await c.hacer('admin', 'recordar_agua')).mensaje).toBe('Ya se lo mandaste recién'); expect((await c.hacer('papa', 'recordar_agua')).ok).toBe(true)
-  expect((await men()).sort()).toEqual([`Mamá · Mensaje de Administrador · Mamá${fin}`, `Mamá · Mensaje de Papá · Vecina${fin}`]); expect((await c.estado('mama')).agua_recordada.por).toBe(c.ids.papa.id)
-  await c.reloj('2027-01-04 13:15'); expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(true)
-  await c.hacer('mama', 'agua_pedida'); expect((await c.estado('admin')).puede_recordar_agua).toBe(false); expect((await c.hacer('papa', 'recordar_agua')).mensaje).toBe('El agua ya está pedida')
+  const link = async (q: any) => (await c.estado(q)).recordar_agua, tel = (t: string, q: any = 'admin') => c.hacer(q, 'guardar_telefono', { telefono: t })
+  const url = (quien: string, n = '5492610000000') => `https://wa.me/${n}?text=${encodeURIComponent(`${quien}, se está por acabar el agua de la cisterna. No te olvides de pedir agua. Podés pedir desde la app directamente.`)}`
+  expect((await tel('2610000000', 'papa')).ok).toBe(false); expect((await tel('123')).ok).toBe(false); expect((await tel('261 15 000 0000')).ok).toBe(false)
+  for (const t of ['0261 000-0000', '+54 261 0000000', '+54 9 261 000 0000', '2610000000']) { expect((await tel(t)).ok, t).toBe(true); expect((await c.uno(`select telefono from personas where nombre='Mamá'`)).telefono).toBe('5492610000000') }
+  const tres = (await c.avisos(`titulo='Nadie pidió el agua'`)).map(x => [x.nombre, x.acciones]).sort()
+  expect(tres).toEqual([['Administrador', [{ id: 'abrir', titulo: 'Escribirle a Mamá', url: url('Mamá') }, { id: 'agua_pedida', titulo: 'Ya lo envié' }]], ['Papá', [{ id: 'abrir', titulo: 'Escribirle a Mamá', url: url('Vecina') }]]])
+  await c.reloj('2027-01-04 12:59'); expect(await link('admin')).toBeNull(); expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(false)
+  await c.reloj('2027-01-04 13:00'); expect(await link('admin')).toBe(url('Mamá')); expect(await link('papa')).toBe(url('Vecina')); for (const q of ['mama', 'hermana']) expect(await link(q)).toBeNull()
+  expect(JSON.stringify((await c.estado('papa')).personas)).not.toContain('5492610000000') // el número no se le muestra a los demás
+  const n = (await c.avisos('true')).length; for (let i = 0; i < 2; i++) expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(true); expect((await c.avisos('true')).length).toBe(n) // abre WhatsApp, no manda avisos
+  expect((await c.uno(`select count(*)::int n from historial where accion='recordar_agua'`)).n).toBe(1); expect((await c.estado('papa')).agua_recordada.por).toBe(c.ids.admin.id)
+  await tel(''); expect(await link('admin')).toBe(url('Mamá', '')); await c.hacer('mama', 'agua_pedida'); expect(await link('admin')).toBeNull()
 })
