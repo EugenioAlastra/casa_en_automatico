@@ -22,7 +22,7 @@ export type EstadoCompras = { items: Item[]; sugerencias: Sugerencia[]; frecuent
 export type Estado = {
   compras: EstadoCompras; tope_aumento: number
   yo: Persona; hoy: string; ahora: string; personas: Persona[]; conceptos: Concepto[]; eliminados?: Concepto[]; pagos: Pago[]; pedidos: Pedido[]; tandas: Tanda[]
-  proximo_reparto: string; reparto_salteado: boolean; cosas?: { id: string; texto: string; dia: string; hora: string | null; para: string | null; creada_por: string }[]; es_responsable_cisterna: boolean; responsable_cisterna: string; mensaje_aguatero: string | null
+  proximo_reparto: string; reparto_salteado: boolean; cosas?: { id: string; texto: string; dia: string; hora: string | null; para: string | null; creada_por: string }[]; es_responsable_cisterna: boolean; puede_recordar_agua?: boolean; agua_recordada?: { por: string; en: string } | null; responsable_cisterna: string; mensaje_aguatero: string | null
   url_mercado_pago: string; vapid: string | null; mis_dispositivos: number
   admin: null | { uso?: { mb: number; avisos: number }; config: Record<string, string>; latidos: { proceso: string; ultimo: string; ok: boolean; detalle: string | null }[] | null; toques: Record<string, number> | null
     avisos: { id: string; titulo: string; cuerpo: string; para: string; momento: string; estado: string; abierto_en: string | null; respondido_en: string | null; error: string | null }[]

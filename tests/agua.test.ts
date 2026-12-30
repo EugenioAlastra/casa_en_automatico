@@ -91,3 +91,14 @@ test('cambió el importe: lo hace mamá, queda guardado y se conserva el anterio
   for (const importe of [0, -5, null]) expect((await c.hacer('mama', 'cambiar_importe', { concepto: 'camion', importe })).ok).toBe(false)
   expect((await c.hacer('mama', 'cambiar_importe', { concepto: 'gas', importe: 10 })).ok).toBe(false)
 })
+test('cisterna: a las 3 horas el administrador y Papá le mandan un mensaje a Mamá, cada uno con su saludo', async () => {
+  const c = await casa('2027-01-04 10:00', true); await c.db.exec("update personas set como_le_dice='Vecina' where nombre='Papá'"); await c.hacer('hermana', 'cisterna_baja')
+  const men = async () => (await c.avisos(`titulo like 'Mensaje de%'`)).map(x => `${x.nombre} · ${x.titulo} · ${x.cuerpo}`), fin = ', se está por acabar el agua de la cisterna. No te olvides de pedir agua. Podés pedir desde la app directamente.'
+  await c.reloj('2027-01-04 12:59'); expect((await c.estado('admin')).puede_recordar_agua).toBe(false); expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(false)
+  await c.reloj('2027-01-04 13:00'); for (const [q, si] of [['admin', true], ['papa', true], ['mama', false], ['hermana', false]] as const) expect((await c.estado(q)).puede_recordar_agua).toBe(si)
+  expect((await c.hacer('hermana', 'recordar_agua')).ok).toBe(false); expect((await c.hacer('mama', 'recordar_agua')).ok).toBe(false)
+  expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(true); expect((await c.hacer('admin', 'recordar_agua')).mensaje).toBe('Ya se lo mandaste recién'); expect((await c.hacer('papa', 'recordar_agua')).ok).toBe(true)
+  expect((await men()).sort()).toEqual([`Mamá · Mensaje de Administrador · Mamá${fin}`, `Mamá · Mensaje de Papá · Vecina${fin}`]); expect((await c.estado('mama')).agua_recordada.por).toBe(c.ids.papa.id)
+  await c.reloj('2027-01-04 13:15'); expect((await c.hacer('admin', 'recordar_agua')).ok).toBe(true)
+  await c.hacer('mama', 'agua_pedida'); expect((await c.estado('admin')).puede_recordar_agua).toBe(false); expect((await c.hacer('papa', 'recordar_agua')).mensaje).toBe('El agua ya está pedida')
+})
