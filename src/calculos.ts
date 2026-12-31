@@ -14,7 +14,7 @@ export type Panel = {
 export type Con = { id: string; nombre: string; categoria: string; mensual?: boolean; tipo: string; ultima_cuota?: string | null }
 export type Mov = { fecha: string; nombre: string; categoria: string; importe: number; concepto?: string; persona: string | null; negocio?: string | null; consumo?: number | null }
 
-export const CATEGORIAS: Record<string, string> = { servicios: 'Luz y gas', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', comida: 'Comida y compras', otros: 'Otros' }
+export const CATEGORIAS: Record<string, string> = { servicios: 'Servicios', agua: 'Agua', autos: 'Autos', expensas: 'Expensas', patentes: 'Patentes', comida: 'Comida y compras', otros: 'Otros' }
 export const sumarMes = (mes: string, n: number) => new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7)
 export const sumarDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 export const suma = (n: number[]) => n.reduce((a, b) => a + b, 0)

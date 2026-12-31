@@ -21,7 +21,7 @@ test('resumen: explica con la tarifa solo si el consumo lo respalda', () => {
   const p = base({ pagos: [pago('luz', '2027-01', 20000, 200), pago('luz', '2027-02', 24400, 200)] })
   expect(C.resumen({ ...p, hoy: '2027-03-02' }, cs, '2027-02')).toEqual(['Se gastaron $4.400 más que en enero (22 %).', 'La luz subió 22 %. Consumieron casi lo mismo: fue la tarifa.'])
   expect(C.resumen(base({ hoy: '2027-03-02', pagos: [pago('luz', '2027-01', 20000, 200), pago('luz', '2027-02', 24000, 160)] }), cs, '2027-02')[1]).toBe('La luz subió 20 %. La tarifa subió, pero usaron menos.')
-  expect(C.resumen(base(), cs, '2027-02')).toEqual([]); expect(C.resumen(base({ pagos: [pago('luz', '2027-02', 100)] }), cs, '2027-02')).toEqual(['Van $100. Lo más grande fue luz y gas: $100.'])
+  expect(C.resumen(base(), cs, '2027-02')).toEqual([]); expect(C.resumen(base({ pagos: [pago('luz', '2027-02', 100)] }), cs, '2027-02')).toEqual(['Van $100. Lo más grande fue servicios: $100.'])
 })
 test('inflación acumulada, propia y meses sin dato', () => {
   expect(C.inflacion({ '2027-01': 10, '2027-02': 10 }, '2026-12', '2027-02')).toBeCloseTo(21); expect(C.inflacion({ '2027-01': 10 }, '2026-12', '2027-02')).toBeNull()
@@ -60,4 +60,8 @@ test('QR fiscal: solo del organismo oficial', () => {
 test('planilla', () => {
   expect(leerCsv('\ufeffFecha;Nombre;Importe;Categoría;Consumo\n10/11/2026;Luz;"30.000,50";servicios;200\nmal;x;1;;')).toEqual({ filas: [{ fecha: '2026-11-10', nombre: 'Luz', importe: 30000.5, categoria: 'servicios', consumo: 200, unidad: undefined }], mal: 1 })
   expect(leerCsv('a,b\n1,2')).toBeNull(); expect(leerCsv('fecha,gasto,monto\n2026-11-10,"Pan, leche",500')!.filas[0].nombre).toBe('Pan, leche')
+})
+test('servicios: luz, gas e internet suman en una sola categoría y adentro sale cada uno', () => {
+  const s = ['Luz', 'Gas', 'Internet'].map(n => ({ id: n.toLowerCase(), nombre: n, categoria: 'servicios', mensual: true, tipo: 'factura' })), xs = C.movimientos(base({ pagos: [pago('luz', '2027-02', 100), pago('gas', '2027-02', 200), pago('internet', '2027-02', 45000)] }), s)
+  expect(C.CATEGORIAS.servicios).toBe('Servicios'); expect(C.ranking(xs, x => x.categoria, x => x.importe)).toEqual([['servicios', 45300]]); expect(xs.map(x => [x.nombre, x.importe]).sort()).toEqual([['Gas', 200], ['Internet', 45000], ['Luz', 100]])
 })
