@@ -8,7 +8,7 @@ const raiz = new URL('..', import.meta.url)
 const db = new PGlite()
 const preparar = readFileSync(new URL('tests/base.ts', raiz), 'utf8').match(/PREPARAR = `([\s\S]*?)`/)[1]
 await db.exec(preparar)
-for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia', '20261228000100_compras', '20261228000200_correo_y_sensor', '20261228000300_panel', '20261228000500_pagos_configurables', '20261228000600_estadisticas', '20261228000700_pagar_con_numero', '20261228000800_dos_facturas', '20261228000900_comprobantes', '20261228001000_importe_variable', '20261228001100_transferencia_variable', '20261228001200_copiar_mensaje', '20261228001300_sensor_espera', '20261228001400_demoras', '20261228001500_a_quien_le_toca', '20261228001600_agenda', '20261228001700_cosas_y_bidones', '20261228001800_bidones_hasta_las_9', '20261228001900_compras_columnas', '20261228002000_listas', '20261228002100_juntar_listas', '20261228002200_hacer_compras', '20261228002300_tildes', '20261228002400_recordar_agua', '20261228002500_recordar_whatsapp']) await db.exec(readFileSync(new URL(`supabase/migrations/${f}.sql`, raiz), 'utf8'))
+for (const f of ['20261227000100_base', '20261227000200_acciones', '20261227000400_feriados_trasladables', '20261227000600_botones_ultimo_dia', '20261228000100_compras', '20261228000200_correo_y_sensor', '20261228000300_panel', '20261228000500_pagos_configurables', '20261228000600_estadisticas', '20261228000700_pagar_con_numero', '20261228000800_dos_facturas', '20261228000900_comprobantes', '20261228001000_importe_variable', '20261228001100_transferencia_variable', '20261228001200_copiar_mensaje', '20261228001300_sensor_espera', '20261228001400_demoras', '20261228001500_a_quien_le_toca', '20261228001600_agenda', '20261228001700_cosas_y_bidones', '20261228001800_bidones_hasta_las_9', '20261228001900_compras_columnas', '20261228002000_listas', '20261228002100_juntar_listas', '20261228002200_hacer_compras', '20261228002300_tildes', '20261228002400_recordar_agua', '20261228002500_recordar_whatsapp', '20261228002600_debito_simple']) await db.exec(readFileSync(new URL(`supabase/migrations/${f}.sql`, raiz), 'utf8'))
 const usuarios = {}
 for (const [q, n] of [['admin', 'Administrador'], ['mama', 'Mamá'], ['papa', 'Papá'], ['hermana', 'Hermana']]) {
   const { rows: [u] } = await db.query(`insert into auth.users(email,email_confirmed_at) values ($1,now()) returning id`, [`${q}@ejemplo.com`])
@@ -24,7 +24,7 @@ createServer(async (req, res) => {
   const f = req.url.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1]
   if (!f) return fin(404, {})
   let sub = ''; try { sub = JSON.parse(Buffer.from(req.headers.authorization.split('.')[1], 'base64url')).sub ?? '' } catch { /* anónimo */ }
-  const p = Object.entries(JSON.parse(t || '{}'))
+  const p = Object.entries(JSON.parse(t || '{}')).filter(([k]) => k !== 'p_en') // la hora la pone la base simulada, no el reloj real del navegador
   try {
     const r = await db.transaction(async tx => {
       await tx.exec(`set local role ${sub ? 'authenticated' : 'anon'}; set local request.jwt.claim.sub='${sub.replace(/[^0-9a-f-]/g, '')}'`)

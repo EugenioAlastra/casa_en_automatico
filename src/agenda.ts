@@ -22,7 +22,7 @@ export function agenda(e: Estado): { cosas: Cosa[]; despues: Cosa[]; luego: Pago
     const plata = p.importe != null ? ` · ${pesos(p.importe)}${p.importe_confirmado ? '' : ' (a confirmar)'}` : ''
     if (saldo) { cosas.push({ clave: p.id, dia, titulo: `Se debita: ${c.nombre}${plata}`, nota: 'Se cobra solo' }); continue }
     const v = dia > hoy && p.vence === dia ? 'Vence ese día' : cuandoVence(p.vence, !!p.vence_estimado, hoy), ya = p.vence <= hoy && !p.vence_estimado
-    cosas.push({ clave: p.id, dia, limite: p.vence, titulo: `${c.tipo === 'aprobacion' ? 'Aprobar' : c.tipo === 'debito' ? ya ? 'Confirmar débito' : 'Revisar saldo' : 'Pagar'}: ${c.nombre}${plata}`, urgente: ya ? v : undefined, nota: [ya ? '' : c.tipo === 'debito' ? v.replace('Vence', 'Se debita') : v, quien(responsable)].filter(Boolean).join(' · '), ir: 'pagos', pago: toca && dia === hoy ? p : undefined })
+    cosas.push({ clave: p.id, dia, limite: p.vence, titulo: `${c.tipo === 'aprobacion' ? 'Aprobar' : c.tipo === 'debito' ? ya ? 'Confirmar débito' : c.pide_saldo === false ? 'Se debita' : 'Revisar saldo' : 'Pagar'}: ${c.nombre}${plata}`, urgente: ya ? v : undefined, nota: [ya ? '' : c.tipo === 'debito' ? v.replace('Vence', 'Se debita') : v, quien(responsable)].filter(Boolean).join(' · '), ir: 'pagos', pago: toca && dia === hoy ? p : undefined })
     if (p.vence > dia && p.vence <= fin && !p.vence_estimado) cosas.push({ clave: 'v' + p.id, dia: p.vence, titulo: `${c.tipo === 'debito' ? 'Se debita' : 'Último día'}: ${c.nombre}`, nota: c.tipo === 'debito' ? 'Se cobra solo' : quien(responsable), ir: 'pagos' })
   }
   // Bidones: solo si alguien avisó que hay que sacarlos, el día que pasa el repartidor y antes de las 09:00.

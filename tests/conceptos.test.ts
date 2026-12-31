@@ -1,3 +1,4 @@
+import { agenda } from '../src/agenda'
 import { expect, test } from 'vitest'
 import { casa } from './base'
 const mios = async (c: any, clave: string) => { const p = await c.pago(clave); return p && (await c.avisos(`entidad_id='${p.id}'`)).map((x: any) => `${x.cuando} ${x.nombre}`) }
@@ -102,4 +103,17 @@ test('bidones: el importe sale de la boleta de cada mes', async () => {
   const exp = await c.pago('expensas:2027-01'); expect((await c.hacer('mama', 'poner_importe', { pago: exp.id, importe: 5 })).ok).toBe(false) // las expensas son fijas: se cambian para adelante
   await c.hacer('admin', 'guardar_concepto', { id: 'expensas', desde: 1, hasta: 10, importe: 100, varia: false }); expect((await c.pago('expensas:2027-01')).importe_confirmado).toBe(true)
   await c.hacer('admin', 'guardar_concepto', { id: 'expensas', desde: 1, hasta: 10, importe: 100, varia: true }); expect((await c.pago('expensas:2027-01')).importe_confirmado).toBe(false)
+})
+test('débito simple: avisa unos días antes y el mismo día, sin saldo ni demoras', async () => {
+  const c = await casa('2027-01-05 10:00', true), nuevo = { nombre: 'Internet', tipo: 'debito', categoria: 'servicios', desde: 28, hasta: 31, dias_admin: 0, importe: 45000, cuenta: 'Banco', responsable: c.ids.admin.id }
+  expect((await c.hacer('admin', 'agregar_concepto', { ...nuevo, pide_saldo: false })).ok).toBe(true); const k = (await c.uno(`select id from conceptos where nombre='Internet'`)).id
+  const ver = async (mes: string) => (await c.avisos(`entidad_id=(select id::text from pagos where clave='${k}:${mes}')`)).map(x => `${x.cuando} ${x.nombre} ${x.cuerpo}`)
+  expect(await ver('2027-01')).toEqual(['2027-01-28 10:00 Administrador El domingo 31 se debita solo: $45.000, de Banco.', '2027-01-31 10:00 Administrador Hoy se debita: $45.000. ¿Ya se debitó?'])
+  expect((await ver('2027-02')).map(x => x.slice(0, 16))).toEqual(['2027-02-25 10:00', '2027-02-28 10:00']) // mes corto: también 3 días antes
+  const p = (await c.uno(`select id from pagos where clave='${k}:2027-01'`)).id, est = async () => agenda(await c.estado('admin')).cosas.filter(x => x.titulo.includes('Internet')).map(x => `${x.dia} ${x.titulo}`)
+  await c.reloj('2027-01-28 09:00'); expect(await est()).toEqual(['2027-01-28 Se debita: Internet · $45.000 (a confirmar)', '2027-01-31 Se debita: Internet']); expect((await c.hacer('admin', 'debito_si', { pago: p })).ok).toBe(false)
+  await c.reloj('2027-01-31 09:00'); expect(await est()).toEqual(['2027-01-31 Confirmar débito: Internet · $45.000 (a confirmar)']); expect((await c.hacer('admin', 'debito_si', { pago: p, importe: 45000 })).ok).toBe(true); expect(await est()).toEqual([])
+  // Con saldo, como la cuota del auto; y se puede cambiar después.
+  await c.hacer('admin', 'guardar_concepto', { ...nuevo, id: k, pide_saldo: true }); expect((await ver('2027-02')).some(x => x.includes('Fijate que haya saldo'))).toBe(true)
+  await c.hacer('admin', 'guardar_concepto', { ...nuevo, id: k, pide_saldo: false }); expect((await ver('2027-02')).length).toBe(2)
 })

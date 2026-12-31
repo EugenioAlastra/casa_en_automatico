@@ -43,6 +43,7 @@ function Pagos() {
       {tipo !== 'factura' && <label>Importe habitual<input name="importe" inputMode="decimal" defaultValue={c?.importe ?? ''} /></label>}
       {tipo === 'transferencia' && <Si n="varia" t="El importe cambia todos los meses (se pone al pagar)" v={c?.importe_fijo === false} />}
       {tipo !== 'factura' && <label>{tipo === 'presencial' ? 'Dónde se paga' : 'Se paga desde'}<input name="cuenta" defaultValue={c?.cuenta ?? (tipo === 'transferencia' ? 'Mercado Pago' : '')} /></label>}
+      {tipo === 'debito' && <Si n="pide_saldo" t="Pedir que se revise si hay saldo antes del débito" v={c ? c.pide_saldo !== false : false} />}
       {mensual && tipo !== 'factura' && <label>Cuotas que faltan (vacío si no termina)<input name="cuotas" type="number" min="1" max="600" defaultValue={faltan ?? ''} /></label>}
       <label>Responsable<select name="responsable" defaultValue={c?.responsable ?? e.conceptos.find(x => x.id === 'expensas')?.responsable}>{e.personas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
       <Si n="permite_efectivo" t="Se puede pagar en efectivo" v={c?.permite_efectivo} />

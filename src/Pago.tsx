@@ -60,13 +60,14 @@ export function TarjetaPago({ p }: { p: Pago }) {
   const id = `pago:${p.id}`
 
   if (c.tipo === 'debito') {
-    const paso = faltan < 0
+    const paso = faltan < 0, solo = c.pide_saldo === false // solo: es un aviso, sin revisar el saldo
     return <article className="tarjeta" id={id}>
       <header><h2>{c.nombre}</h2><p>{paso ? `Se debitaba el ${cuandoVence(p.vence, false, e.hoy).replace(/^Venció el /, '')}` : `Se debita sola. ${cuandoVence(p.vence, false, e.hoy).replace('Vence', 'Es')}`}</p></header>
       {varia ? ultima : importe}
-      {paso ? <><p>¿Se debitó la cuota?</p>
+      {paso || (solo && !faltan) ? <><p>{solo ? '¿Ya se debitó?' : '¿Se debitó la cuota?'}</p>
         <Boton tipo="principal" onClick={() => pagado('debito_si')}>Sí, se debitó</Boton>
-        <Boton onClick={() => hacer('debito_no', { pago: p.id })}>No</Boton></>
+        {paso && <Boton onClick={() => hacer('debito_no', { pago: p.id })}>No</Boton>}</>
+      : solo ? <p>Se cobra solo{c.cuenta && ` de ${c.cuenta}`}. Ese día lo marcás acá.</p>
       : p.saldo_ok_en ? <p>Hay saldo en la cuenta del {c.cuenta}.</p>
       : <><p>Fijate que haya saldo en la cuenta del {c.cuenta}.</p><Boton tipo="principal" onClick={() => hacer('hay_saldo', { pago: p.id })}>Hay saldo</Boton></>}
     </article>
